@@ -1368,6 +1368,7 @@
       await restoreData(await D.fetchBackup(list[0].id));
     } catch (e) { toast(e.message || 'Could not read Drive.'); }
   }
+  RV.backupTools = { download: downloadBackup }; // v2.63: the Home Screen steps sheet downloads a backup too
   RV.importers = { handoff: handoffImport, handoffSheet, openHandoffCode, takeHandoffShare, ministryAssistant: maImport, witnessWork: wwImport, notes: () => { location.hash = '#/settings/notes'; }, spreadsheet: importWizard, restore: restoreChoice };
 
   function about() {

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
-  RV.VERSION = '2.62.0';
+  RV.VERSION = '2.63.0';
   const { h, icon } = RV.dom;
   const U = RV.util, L = RV.logic, ST = RV.store, UI = RV.ui;
   const S = ST.S;
@@ -170,7 +170,8 @@
       const check = () => {
         if (!h1.isConnected) { root.removeEventListener('scroll', check); return; }
         const big = view.querySelector(screen.titleWatch); // looked up each time: the screen may repaint its parts
-        const bar = topbar.getBoundingClientRect().bottom;
+        // v2.63: a floating bar rests above the screen (measuring it mid-slide could show the title too early)
+        const bar = screen.floatBar ? 0 : topbar.getBoundingClientRect().bottom;
         h1.classList.toggle('hide', !!big && big.getBoundingClientRect().bottom > bar);
         if (screen.floatBar) { const on = !big || big.getBoundingClientRect().bottom < 0; topbar.classList.toggle('shown', on); topbar.inert = !on; }
       };

@@ -1,0 +1,106 @@
+"""Keeping data safe (v2.63): the backup card on Today (when, its words, Not now waiting a week then three), and in an
+iPhone browser tab the Home Screen card (top of Today, instead of the backup card) with its steps sheet (back up
+first, then Share, Add to Home Screen, and bring the contacts back). Run: python3 -I tests/safety_ui.py"""
+import http.server, socketserver, threading, functools, sys, os
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PORT = 8793
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+socketserver.TCPServer.allow_reuse_address = True
+srv = socketserver.TCPServer(('127.0.0.1', PORT), functools.partial(Q, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{PORT}/'
+ok = bad = 0
+def check(c, label):
+    global ok, bad
+    print(('  ok  ' if c else 'FAIL  ') + label)
+    if c: ok += 1
+    else: bad += 1
+INIT = "window.__RV_STATS = ''; window.__RV_SURPRISE = 0; window.__RV_STARTER = 'off'; window.RV_NO_SW = true;"
+def stub(ctx):
+    ctx.route('https://tiles.openfreemap.org/**', lambda r: r.fulfill(status=204, body=''))
+    ctx.route('https://nominatim.openstreetmap.org/**', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
+def home(pg):
+    if pg.url.startswith(URL) and pg.url.endswith('#/home'): pg.reload()
+    else: pg.goto(URL + '#/home')
+    pg.wait_for_selector('.tabbar .tab'); pg.wait_for_timeout(250)
+def add(pg, n):
+    pg.evaluate("(n) => { for (let i = 0; i < n; i++) RV.store.addRv({ name: 'Person ' + i, stage: 'initial', address: i + ' Elm St' }); return RV.store.flush(); }", n)
+def daysago(pg, n):
+    return pg.evaluate("(n) => RV.util.toDateStr(new Date(Date.now() - n * 864e5))", n)
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    # ---------- the backup card ----------
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT); stub(ctx)
+    pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    home(pg); add(pg, 2); home(pg)
+    check(pg.locator('.bknudge').count() == 0, 'two new contacts: no backup card yet')
+    pg.evaluate("() => { RV.store.updateRv(RV.store.S.rvs[0].id, { createdAt: new Date(Date.now() - 3 * 864e5).toISOString() }); return RV.store.flush(); }"); home(pg)
+    card = pg.locator('.bknudge')
+    check(card.count() == 1, 'three days after the first contact the card shows')
+    t = card.inner_text() if card.count() else ''
+    conf = pg.evaluate("RV.drive.status().configured")
+    check(('Keep a copy in Google Drive' in t and 'Back up to Google Drive' in t and 'daily copies kept for a week' in t) if conf else 'Keep a backup' in t, 'it asks for a Google Drive backup (%r)' % t[:80])
+    check('Your 2 contacts are only on this phone' in t, 'and says how many contacts are only on this phone')
+    check(pg.locator('.home > *').nth(0).evaluate("e => !e.classList.contains('a2hs')") and pg.locator('.a2hs').count() == 0, 'no Home Screen card outside an iPhone browser tab')
+    pg.locator('.bknudge button.link', has_text='Not now').click(); pg.wait_for_timeout(150)
+    check(pg.locator('.bknudge').count() == 0 and pg.evaluate("localStorage.getItem('rvapp.bkLaterN')") == '1', 'Not now hides it')
+    home(pg); check(pg.locator('.bknudge').count() == 0, 'and it stays hidden')
+    pg.evaluate("(d) => localStorage.setItem('rvapp.bkLater', d)", daysago(pg, 7)); home(pg)
+    check(pg.locator('.bknudge').count() == 1, 'a week later it is back')
+    pg.locator('.bknudge button.link').click(); pg.wait_for_timeout(150)
+    pg.evaluate("(d) => localStorage.setItem('rvapp.bkLater', d)", daysago(pg, 14)); home(pg)
+    check(pg.locator('.bknudge').count() == 0, 'after a second Not now, two weeks is not enough')
+    pg.evaluate("(d) => localStorage.setItem('rvapp.bkLater', d)", daysago(pg, 21)); home(pg)
+    check(pg.locator('.bknudge').count() == 1, 'three weeks is')
+    pg.evaluate("(d) => localStorage.setItem('rvapp.lastBackup', d)", daysago(pg, 0)); home(pg)
+    check(pg.locator('.bknudge').count() == 0, 'a backup today hides it')
+    pg.evaluate("(d) => { localStorage.setItem('rvapp.lastBackup', d); localStorage.removeItem('rvapp.bkLater'); }", daysago(pg, 14)); home(pg)
+    check('Last backup' in (pg.locator('.bknudge').inner_text() if pg.locator('.bknudge').count() else '') or not pg.evaluate("RV.drive.status().connected"), 'a backup 14 days old brings it back')
+    check(pg.locator('.bknudge').count() == 1, '(the stale-backup card shows)')
+    check(not errs, 'no page errors (%s)' % errs[:2])
+    ctx.close()
+    # ---------- an iPhone browser tab, with contacts ----------
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT + ' window.__RV_FORCE_IOS = 1;'); stub(ctx)
+    pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    home(pg); add(pg, 6); home(pg)
+    first = pg.locator('.home > *').nth(0)
+    check(first.evaluate("e => e.classList.contains('a2hs')"), 'the Home Screen card leads Today')
+    t = first.inner_text()
+    check('Add Groundwork to your Home Screen' in t and 'a week goes by' in t, 'it says why (%r)' % t[:60])
+    check('You have 6 contacts here' in t and 'back them up first' in t, 'and to back up the contacts first')
+    check(pg.locator('.bknudge:not(.a2hs)').count() == 0, 'the backup card waits while the Home Screen card shows')
+    pg.locator('.a2hs button', has_text='Show me how').click(); pg.wait_for_selector('.a2steps')
+    sh = pg.locator('.sheet')
+    check('Move to your Home Screen' in sh.inner_text(), 'Show me how opens the steps')
+    check(pg.locator('.a2steps > li').count() == 4, 'four steps')
+    st = pg.locator('.a2steps').inner_text()
+    check('Back up first' in st and 'Share' in st and 'Add to Home Screen' in st and 'Restore a Groundwork backup' in st, 'back up, Share, Add to Home Screen, Restore')
+    check('Removing the icon also removes' in sh.inner_text(), 'it warns that removing the icon removes the data')
+    pg.evaluate("() => { window.__dl = []; RV.ui.download = (name) => window.__dl.push(name); }")
+    pg.locator('.a2acts button', has_text='download a backup file').click(); pg.wait_for_timeout(200)
+    check(pg.evaluate("window.__dl.length") == 1 and 'Backed up today' in pg.locator('.a2steps').inner_text(), 'downloading a backup ticks the first step')
+    pg.locator('.sheet button', has_text='Done').click(); pg.wait_for_timeout(200)
+    check(pg.locator('.overlay').count() == 0, 'Done closes it')
+    pg.evaluate("() => { const s = RV.drive.status; RV.drive.status = () => Object.assign({}, s(), { connected: true, tokenOk: true }); }")
+    pg.locator('.a2hs button', has_text='Show me how').click(); pg.wait_for_selector('.a2steps')
+    check('back up to Google Drive there' in pg.locator('.a2steps').inner_text(), 'with Drive connected, the last step is to connect Drive in the Home Screen app')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+    pg.locator('.a2hs button.link', has_text='Later').click(); pg.wait_for_timeout(150)
+    check(pg.locator('.a2hs').count() == 0, 'Later hides it')
+    home(pg); check(pg.locator('.a2hs').count() == 0, 'for the rest of this visit')
+    pg2 = ctx.new_page(); home(pg2)
+    check(pg2.locator('.a2hs').count() == 1, 'and it is back when Safari opens Groundwork again')
+    check(not errs, 'no page errors (%s)' % errs[:2])
+    ctx.close()
+    # ---------- an iPhone browser tab, nothing added yet ----------
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT + ' window.__RV_FORCE_IOS = 1;'); stub(ctx)
+    pg = ctx.new_page(); home(pg)
+    t = pg.locator('.a2hs').inner_text() if pg.locator('.a2hs').count() else ''
+    check('Add Groundwork to your Home Screen' in t and 'contacts here' not in t, 'a new user gets the card without the backup line')
+    pg.locator('.a2hs button', has_text='Show me how').click(); pg.wait_for_selector('.a2steps')
+    check('Add to your Home Screen' in pg.locator('.sheet').inner_text() and pg.locator('.a2steps > li').count() == 3, 'three steps, no backup')
+    pg.screenshot(path='/tmp/out/safety-steps-new.png') if os.path.isdir('/tmp/out') else None
+    ctx.close()
+    b.close()
+print('%d passed, %d failed' % (ok, bad))
+sys.exit(1 if bad else 0)

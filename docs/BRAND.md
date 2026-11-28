@@ -39,7 +39,9 @@ conversations); the app does.
 - Rules: no text, outlines, gradients or shadows; no transparency; keep the face calm (the brand is calm, private,
   practical; a laughing face with tongue was tried and judged too loud).
 - iPhone keeps the old icon until the app is removed from the home screen and added again (iOS caches it);
-  Android updates it from the manifest on its own, sometimes after a day.
+  Android updates it from the manifest on its own, sometimes after a day. Removing the app from the iPhone home
+  screen erases Groundwork's data on that phone, so never suggest it for an icon change without backing up first
+  (2026-11-28: likely how a user lost everything).
 
 **Retired: the house-bubble (v2.9.1 to v2.41.1).** A house shaped like a speech bubble with three dots, on purple
 #5B3E96. Replaced because the app moved off purple and the garden became its character.

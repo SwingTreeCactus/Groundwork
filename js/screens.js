@@ -460,28 +460,8 @@
     return [camp].concat(groups, other).filter((g) => g.items.length);
   }
   // a few people likely home today, each with what you planned to bring (or the next lesson)
-  // ---------- v2.51 a quiet backup card on Today ----------
-  // When there's no backup and 5+ contacts, or the last backup (Drive or a downloaded file) is 14+ days old.
-  // Not now hides it for 14 days.
-  const BK_LATER = 'rvapp.bkLater';
-  function backupCard(now) {
-    const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-    const last = get('rvapp.lastBackup'), later = get(BK_LATER);
-    const n = S.rvs.filter((r) => !r.deletedAt).length;
-    const old = last ? U.daysBetween(U.startOfDay(now), U.parseDateStr(last)) >= 14 : n >= 5;
-    if (!old || (later && U.daysBetween(U.startOfDay(now), U.parseDateStr(later)) < 14)) return null;
-    const D = RV.drive, ds = D ? D.status() : {};
-    const act = ds.connected ? (ds.tokenOk ? ['Back up now', () => D.backupNow().then((ok) => { if (ok) UI.toast('Saved to Google Drive'); })] : ['Reconnect', () => D.connect()])
-      : ds.configured ? ['Back up to Google Drive', () => D.connect()] : ['Back up', () => { location.hash = '#/settings/data'; }];
-    const el = h('section', { class: 'card bknudge' },
-      h('div', { class: 'bkn' }, h('span', { class: 'bkni', 'aria-hidden': 'true' }, icon('download', 18)),
-        h('div', null, h('b', null, last ? 'Last backup ' + U.fmtDate(last) : 'Your records are only on this phone'),
-          h('div', { class: 'muted small' }, ds.configured ? 'A backup to your own Google Drive keeps them safe if the phone is lost or its browser is cleared.' : 'A backup keeps them safe if the phone is lost or its browser is cleared.'))),
-      h('div', { class: 'bknb' }, h('button', { class: 'btn primary sm', type: 'button', onclick: act[1] }, act[0]),
-        h('button', { class: 'link', type: 'button', onclick: () => { try { localStorage.setItem(BK_LATER, U.toDateStr(now)); } catch (e) { /* ignore */ } el.remove(); } }, 'Not now')));
-    if (RV.swipe) RV.swipe.dismiss(el, () => { try { localStorage.setItem(BK_LATER, U.toDateStr(now)); } catch (e) { /* ignore */ } el.remove(); }); // v2.55: same as Not now
-    return el;
-  }
+  // ---------- v2.51 a quiet backup card on Today (v2.63: in js/safety.js, with the Home Screen card) ----------
+  const backupCard = (now) => (RV.safety ? RV.safety.backupCard(now) : null);
 
   // ---------- v2.51 Today's list ----------
   // The people you mean to see today, in your order, with an optional note for the day. Follow-ups for today join
@@ -632,7 +612,8 @@
       title: lbl('today'), sub: U.DAYS[d.getDay()] + ', ' + U.MONTHS[d.getMonth()] + ' ' + d.getDate(), fab: true,
       // v2.40: the campaign, then Conversations, If you see them and a line to Contacts; Schedule a campaign at the foot
       el: (() => { const camp = campaignBar(), planOnly = camp && camp.classList.contains('plan-camp');
-        return h('div', { class: 'home' }, intro, planOnly ? null : camp, welcome, conversations(), hasPeople ? backupCard(d) : null, hasPeople ? todayCard(d) : null, hasPeople ? couldVisit(d) : null, planOnly ? camp : null); })(),
+        const a2hs = RV.safety ? RV.safety.homeScreenCard() : null; // v2.63: in an iPhone browser tab, move to the Home Screen first
+        return h('div', { class: 'home' }, a2hs, intro, planOnly ? null : camp, welcome, conversations(), hasPeople && !a2hs ? backupCard(d) : null, hasPeople ? todayCard(d) : null, hasPeople ? couldVisit(d) : null, planOnly ? camp : null); })(),
     };
   }
 
