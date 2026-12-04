@@ -43,7 +43,8 @@ Set up 2026-12-04: branch `Sandbox`, Cloudflare Worker `groundworksandbox` at ht
 The real-street version (stone paths from OpenFreeMap) worked but wasn't practical: plants far too small, no way to see everything, too much detail; the Interested map already covers the practical map. So the garden is a little world, not a map:
 - **A lot per contact**, about a block in size, with the plant filling it; the gaps between lots are the stone paths. No real streets, parks or water.
 - **Districts:** by the contact's Area; else by the drawn shape they stand in; else with whoever lives within about 800 m, named after their most common street ("Pershing Ave"); contacts with no area and no spot go to "Home". Works the same with no areas drawn (many people never draw any).
-- Inside a district people keep their rough order (north rows first, west to east). Districts sit in their real directions from the biggest one and touch (lawn rings may share a row); a stone path joins any that don't touch, so it is one land. Only contacts uncover land; everything else is fog.
+- Inside a district people keep their rough order (north rows first, west to east). Districts are packed tightly beside each other, keeping their real direction from the biggest where they can while the land takes the shape of the phone screen (Mark, 2026-12-04: "lots of wasted space"); one ring of lawn with trees goes around the whole land, not around each district; a short last row leaves lawn, not empty lots. The land may turn a quarter at a time to fit the screen. Only contacts uncover land; everything else is fog.
+- Only the pot and pad take taps, so tall leaves never steal a tap from the plant behind. A slightly steeper angle than 2:1 so a tall phone wastes less.
 - Opens zoomed out on everything; pinch in; district chips frame one district; the home button frames all. Wooden district signs ride above the plants.
 
 ## Built on Sandbox (2026-12-04)

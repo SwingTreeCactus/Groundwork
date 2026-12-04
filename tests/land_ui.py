@@ -82,7 +82,7 @@ with sync_playwright() as p:
     # tap a plant: its card
     name = pg.evaluate("(() => { const v = Array.from(document.querySelectorAll('.land-plant')).find((e) => { const r = e.getBoundingClientRect(); return r.left > 10 && r.right < 380 && r.top > 120 && r.bottom < 700; }); return v ? v.getAttribute('aria-label').split(',')[0] : ''; })()")
     pl = pg.locator('.land-plant[aria-label^="%s"]' % name)
-    bb = pl.bounding_box(); pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] * 0.6)
+    bb = pl.bounding_box(); pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] * 0.5)
     pg.wait_for_timeout(200)
     check(pg.locator('.land-card:not([hidden])').count() == 1 and name in pg.locator('.land-card').inner_text(), 'tapping a plant shows its card (%s)' % name)
     check(pg.locator('.land-card a:has-text("Open")').get_attribute('href') == '#/rv/' + ids[name], 'Open goes to the contact')
@@ -118,6 +118,20 @@ with sync_playwright() as p:
     check(signs and all(t.split(' ')[0] in ('Pine', 'Elm') for t in signs), 'districts named after their street (%s)' % signs)
     shot(pg, 'l5-noareas')
     check(not errs, 'no page errors without areas (%s)' % errs[:2])
+    ctx.close()
+    # a busy garden: 46 contacts in five areas and some with none
+    ctx = context(True); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(URL + '#/home'); pg.wait_for_selector('.tabbar .tab')
+    n = pg.evaluate("""([lat0, lng0]) => { const S = RV.store; const areas = [['Monte Diablo', 0, 0, 12], ['Country Club East', 3, 8, 10], ['Country Club West', 3, -6, 7], ['Ben Holt', -6, 2, 6], ['March', -10, -2, 4], ['', 9, 1, 7]];
+      const stages = ['return', 'cultivating', 'initial', 'study', 'return', 'potential'];
+      let k = 0; areas.forEach(([a, dy, dx, n]) => { for (let i = 0; i < n; i++) { k++;
+        const r = S.addRv({ name: 'P' + k + ' X', stage: stages[k % 6], neighborhood: a, address: (100 + k) + ' Elm St', geo: { lat: lat0 - (dy + (i % 3) * 0.3) * 0.002, lng: lng0 + (dx + Math.floor(i / 3) * 0.3) * 0.0025, acc: 8, at: new Date().toISOString() } });
+        for (let j = 0; j < (k % 4) + 1; j++) S.logVisit(r.id, { at: new Date(Date.now() - (j * 9 + 2) * 86400000).toISOString(), note: 'x' }); } });
+      S.flush(); return k; }""", [LAT0, LNG0])
+    pg.goto(URL + '#/insights'); pg.wait_for_selector('.land-vp svg'); pg.wait_for_timeout(600)
+    check(pg.locator('.land-plant').count() >= 38, 'a busy garden draws (%d plants)' % pg.locator('.land-plant').count())
+    shot(pg, 'l6-busy')
+    check(not errs, 'no page errors in a busy garden (%s)' % errs[:2])
     ctx.close()
     # off the sandbox: the garden is unchanged
     ctx = context(False); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))

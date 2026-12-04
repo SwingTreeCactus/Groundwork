@@ -53,4 +53,15 @@ t('district lots never overlap, sit in their real direction, and the land is one
   while (st.length) { const k = st.pop(); if (seen.has(k)) continue; seen.add(k); const [x, y] = k.split(',').map(Number); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const q = (x + dx) + ',' + (y + dy); if (keys.has(q)) st.push(q); }); }
   assert.strictEqual(seen.size, keys.size, 'one connected land');
 });
+t('turning keeps every cell and its neighbours, and picks a taller shape for a tall screen', () => {
+  const cells = new Map(); for (let x = 0; x < 12; x++) for (let y = 0; y < 2; y++) cells.set(x + ',' + y, { t: 'lot', id: x + '-' + y });
+  const tall = L.turnToFit(cells, 390, 600), wide = L.turnToFit(cells, 1200, 200);
+  assert.strictEqual(tall.size, cells.size); assert.strictEqual(wide.size, cells.size);
+  const span = (m) => { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; m.forEach((v, k) => { const [x, y] = k.split(',').map(Number); a = Math.min(a, x - y); b = Math.max(b, x - y); c = Math.min(c, x + y); d = Math.max(d, x + y); }); return [(b - a) * 2, d - c]; };
+  const [tw, th] = span(tall), [ww, wh] = span(wide);
+  assert(th / tw >= wh / ww, 'the tall screen gets the taller turn');
+  // neighbours stay neighbours
+  const pos = new Map(); tall.forEach((v, k) => pos.set(v.id, k.split(',').map(Number)));
+  const a = pos.get('0-0'), b = pos.get('1-0'); assert.strictEqual(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1);
+});
 console.log(n + ' passed');

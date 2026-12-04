@@ -62,7 +62,7 @@
   }
   // The lots of one district: cols x rows, people in rows north to south, each row west to east.
   function lotsOf(d) {
-    const n = d.ps.length, cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.2))), rows = Math.max(1, Math.ceil(n / cols));
+    const n = d.ps.length, cols = Math.max(1, Math.ceil(Math.sqrt(n))), rows = Math.max(1, Math.ceil(n / cols));
     const cells = [];
     for (let r = 0; r < rows; r++) {
       const row = d.ps.slice(r * cols, r * cols + cols).sort((a, b) => (a.m && b.m ? a.m[0] - b.m[0] : 0));
@@ -70,27 +70,37 @@
     }
     return { cols, rows, cells };
   }
-  // Place districts on the grid: the biggest in the middle, each other one stepped out from it in its real
-  // direction until it fits beside the rest. A district takes its lots plus a one-cell lawn around them.
-  // Grid +x is east, +y is south.
-  function place(ds) {
+  // Place districts on the grid: the biggest first, then each beside the land so far, choosing the spot that best
+  // keeps its real direction from the first while keeping the whole land compact and the shape of the screen
+  // (ratio: screen width / height). Grid +x is east, +y is south; on screen x - y runs across, x + y down.
+  function place(ds, ratio) {
+    ratio = ratio || 0.7;
     const placed = [];
-    const hits = (x, y, w, h) => placed.some((q) => x + 1 < q.x + q.w && q.x + 1 < x + w && y + 1 < q.y + q.h && q.y + 1 < y + h); // lawn rings may overlap by one
+    const hits = (x, y, w, h) => placed.some((q) => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h);
+    const near = (x, y, w, h) => placed.some((q) => x <= q.x + q.w && q.x <= x + w && y <= q.y + q.h && q.y <= y + h);
     const c0 = (ds.find((d) => d.c) || {}).c || [0, 0];
-    const rand = rng('dir');
+    const box = (extra) => {
+      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+      placed.concat(extra ? [extra] : []).forEach((q) => { for (const [x, y] of [[q.x, q.y], [q.x + q.w, q.y], [q.x, q.y + q.h], [q.x + q.w, q.y + q.h]]) { u0 = Math.min(u0, x - y); u1 = Math.max(u1, x - y); v0 = Math.min(v0, x + y); v1 = Math.max(v1, x + y); } });
+      return { w: (u1 - u0) * 1.65, h: v1 - v0 }; // on screen a cell is about 1.65 times as wide as it is tall
+    };
     ds.forEach((d, i) => {
-      const L = lotsOf(d), w = L.cols + 2, h = L.rows + 2;
-      let x = -Math.floor(w / 2), y = -Math.floor(h / 2);
-      if (i > 0) {
-        let dx, dy;
-        if (d.c && Math.hypot(d.c[0] - c0[0], d.c[1] - c0[1]) > 1) { dx = d.c[0] - c0[0]; dy = d.c[1] - c0[1]; } else { const a = rand() * Math.PI * 2; dx = Math.cos(a); dy = Math.sin(a); }
-        const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
-        for (let t = 0; t < 400; t += 0.5) {
-          const tx = Math.round(dx * t - w / 2), ty = Math.round(dy * t - h / 2);
-          if (!hits(tx, ty, w, h)) { x = tx; y = ty; break; }
-        }
+      const L = lotsOf(d), w = L.cols, h = L.rows;
+      if (!i) { placed.push({ d, L, x: -Math.floor(w / 2), y: -Math.floor(h / 2), w, h }); return; }
+      const want = d.c && Math.hypot(d.c[0] - c0[0], d.c[1] - c0[1]) > 1 ? Math.atan2(d.c[1] - c0[1], d.c[0] - c0[0]) : null;
+      let xs = Infinity, xe = -Infinity, ys = Infinity, ye = -Infinity;
+      placed.forEach((q) => { xs = Math.min(xs, q.x); xe = Math.max(xe, q.x + q.w); ys = Math.min(ys, q.y); ye = Math.max(ye, q.y + q.h); });
+      const p0 = placed[0], m0 = [p0.x + p0.w / 2, p0.y + p0.h / 2];
+      let best = null, bc = Infinity;
+      for (let y = ys - h - 1; y <= ye + 1; y++) for (let x = xs - w - 1; x <= xe + 1; x++) {
+        if (hits(x, y, w, h) || !near(x, y, w, h)) continue;
+        const bb = box({ x, y, w, h });
+        let ang = 0;
+        if (want != null) { const got = Math.atan2(y + h / 2 - m0[1], x + w / 2 - m0[0]); ang = Math.abs(Math.atan2(Math.sin(got - want), Math.cos(got - want))) / Math.PI; }
+        const cost = ang * 1.2 + Math.abs(Math.log((bb.w / bb.h) / ratio)) * 0.8 + (bb.w * bb.h) / 4000;
+        if (cost < bc) { bc = cost; best = { x, y }; }
       }
-      placed.push({ d, L, x, y, w, h });
+      placed.push({ d, L, x: best ? best.x : xe + 1, y: best ? best.y : ys, w, h });
     });
     return placed;
   }
@@ -100,15 +110,15 @@
     const cells = new Map();
     const set = (x, y, v) => { const k = x + ',' + y; const cur = cells.get(k); if (!cur || (cur.t === 'path' && v.t !== 'path')) cells.set(k, v); };
     placed.forEach((q, di) => {
-      for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) set(x, y, { t: 'lawn', di });
-      for (let r = 0; r < q.L.rows; r++) for (let c = 0; c < q.L.cols; c++) cells.set((q.x + 1 + c) + ',' + (q.y + 1 + r), { t: 'lot', di });
-      q.L.cells.forEach((l) => cells.set((q.x + 1 + l.gx) + ',' + (q.y + 1 + l.gy), { t: 'lot', di, p: l.p }));
+      // a district's lots; a short last row leaves lawn, not empty lots
+      for (let r = 0; r < q.L.rows; r++) for (let c = 0; c < q.L.cols; c++) set(q.x + c, q.y + r, { t: 'lawn', di });
+      q.L.cells.forEach((l) => cells.set((q.x + l.gx) + ',' + (q.y + l.gy), { t: 'lot', di, p: l.p }));
     });
     // join each district to the land placed before it with a stone path, if they don't touch
     const touches = (a, b) => a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
     for (let i = 1; i < placed.length; i++) {
       const a = placed[i];
-      if (placed.slice(0, i).some((b) => touches(a, b))) continue;
+      if (placed.slice(0, i).some((b) => touches(a, b))) continue; // touching (sides or corners) counts as joined
       let best = null, bd = Infinity;
       placed.slice(0, i).forEach((b) => { const d = Math.hypot((a.x + a.w / 2) - (b.x + b.w / 2), (a.y + a.h / 2) - (b.y + b.h / 2)); if (d < bd) { bd = d; best = b; } });
       let x = Math.round(a.x + a.w / 2), y = Math.round(a.y + a.h / 2);
@@ -116,12 +126,33 @@
       while (x !== tx) { x += Math.sign(tx - x); if (!cells.has(x + ',' + y)) cells.set(x + ',' + y, { t: 'path' }); }
       while (y !== ty) { y += Math.sign(ty - y); if (!cells.has(x + ',' + y)) cells.set(x + ',' + y, { t: 'path' }); }
     }
+    // one ring of lawn around the whole land (trees and bushes grow there), not around each district
+    const ring = [];
+    cells.forEach((v, k) => { if (v.t !== 'lot') return; const [x, y] = k.split(',').map(Number); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = (x + dx) + ',' + (y + dy); if (!cells.has(q)) ring.push([q, v.di]); } });
+    ring.forEach(([q, di]) => { if (!cells.has(q)) cells.set(q, { t: 'lawn', di }); });
     return cells;
+  }
+
+  // Turn the land by quarter turns; keep the turn whose drawing fits the screen (w x h) at the largest size.
+  function turnToFit(cells, w, h) {
+    const rot = (x, y, k) => (k === 0 ? [x, y] : k === 1 ? [-y, x] : k === 2 ? [-x, -y] : [y, -x]);
+    let best = null, bestS = -1;
+    for (let k = 0; k < 4; k++) {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      cells.forEach((v, key) => { const [x, y] = key.split(',').map(Number); const [a, b] = rot(x, y, k); for (const [cx, cy] of [[a, b], [a + 1, b], [a, b + 1], [a + 1, b + 1]]) { const X = cx - cy, Y = cx + cy; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); } });
+      const sc = Math.min(w / ((x1 - x0) * TW / 2), h / ((y1 - y0) * TH / 2 + 110));
+      if (sc > bestS + 1e-9) { bestS = sc; best = k; }
+    }
+    if (!best) return cells;
+    const out = new Map();
+    // a turned cell's own corner moves too: shift so each turned cell still covers [x, x+1] x [y, y+1]
+    cells.forEach((v, key) => { const [x, y] = key.split(',').map(Number); const [a, b] = rot(x, y, best); const sx = best === 1 || best === 2 ? -1 : 0, sy = best === 2 || best === 3 ? -1 : 0; out.set((a + sx) + ',' + (b + sy), v); });
+    return out;
   }
 
   // ---------- drawing ----------
   // The view: grid +x (east) runs down and right, +y (south) down and left, so north is up and to the right.
-  const TW = 112, TH = 56, LIFT = 7, SOIL = 30;
+  const TW = 112, TH = 68, LIFT = 8, SOIL = 30; // a little steeper than classic 2:1, so a tall phone wastes less
   const NS = 'http://www.w3.org/2000/svg';
   const f2 = (p) => p[0].toFixed(1) + ',' + p[1].toFixed(1);
   const pts = (arr) => arr.map(f2).join(' ');
@@ -241,8 +272,9 @@
       const shapeArea = pt && RV.areas ? RV.areas.areaAt(S.settings, pt) : '';
       return { id: x.it.rv.id, x, area: x.it.rv.neighborhood || shapeArea || '', m: pt && f ? toM(f, pt.lat, pt.lng) : null, street: streetName(x.it.rv.address) };
     });
-    const placed = place(districtsOf(people));
-    const cells = landOf(placed);
+    const placed = place(districtsOf(people), (root.innerWidth || 390) / Math.max(200, (root.innerHeight || 800) - 230) * (TH / TW) * 1.65);
+    // it's a little world, not a map: turn it a quarter at a time to whichever way fills a tall phone screen best
+    const cells = turnToFit(landOf(placed), root.innerWidth || 390, (root.innerHeight || 800) - 230);
     const sc = scene(placed, cells, 'land' + live.length);
     const vp = h('div', { class: 'land-vp', role: 'region', 'aria-label': 'Your garden' });
     const world = h('div', { class: 'land-world', style: { width: sc.W + 'px', height: sc.H + 'px' } });
@@ -278,7 +310,13 @@
       world.appendChild(el);
     });
     // a wooden sign at the top corner of each district, above the plants so it always reads
-    placed.forEach((q) => { const p = sc.P(q.x + 0.6, q.y + 0.6, LIFT); world.appendChild(h('span', { class: 'land-sign', style: { left: p[0] + 'px', top: p[1] + 'px' } }, q.d.name)); });
+    placed.forEach((q, di) => {
+      let top = null;
+      cells.forEach((v, k) => { if (v.di !== di || v.t !== 'lot') return; const [x, y] = k.split(',').map(Number); if (!top || x + y < top[0] + top[1] || (x + y === top[0] + top[1] && x > top[0])) top = [x, y]; });
+      if (!top) return;
+      const p = sc.P(top[0] + 0.5, top[1] + 0.5, LIFT);
+      world.appendChild(h('span', { class: 'land-sign', style: { left: p[0] + 'px', top: p[1] + 'px' } }, q.d.name));
+    });
     // the camera: fixed angle; pan, pinch, wheel
     let z = 1, tx = 0, ty = 0;
     const apply = () => { world.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')'; camMemo = { z, tx, ty }; };
@@ -287,13 +325,14 @@
       if (sc.W * z < w) tx = (w - sc.W * z) / 2; else tx = Math.min(0, Math.max(w - sc.W * z, tx));
       if (sc.H * z < hh) ty = (hh - sc.H * z) / 2; else ty = Math.min(0, Math.max(hh - sc.H * z, ty));
     }
-    function centreOn(px, py, zz) { z = zz; tx = vp.clientWidth / 2 - px * z; ty = vp.clientHeight * 0.5 - py * z; clamp(); apply(); }
-    const ZMIN = () => Math.min(0.9, Math.max(0.15, Math.min(vp.clientWidth / sc.W, (vp.clientHeight - 120) / sc.H) * 0.98));
+    function centreOn(px, py, zz) { z = zz; tx = vp.clientWidth / 2 - px * z; ty = (TOPY + vp.clientHeight - BOTY) / 2 - py * z; clamp(); apply(); }
+    const TOPY = 120, BOTY = 110; // the chips above, the buttons below
+    const ZMIN = () => Math.min(0.9, Math.max(0.15, Math.min(vp.clientWidth / sc.W, vp.clientHeight / sc.H)));
     function frameCells(test, zmax) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       cells.forEach((v, k) => { if (!test(v)) return; const [x, y] = k.split(',').map(Number); [sc.P(x, y), sc.P(x + 1, y), sc.P(x, y + 1), sc.P(x + 1, y + 1)].forEach((p) => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); });
-      const zz = Math.max(ZMIN(), Math.min(zmax, (vp.clientWidth - 30) / (x1 - x0), (vp.clientHeight - 230) / (y1 - y0 + 90)));
-      centreOn((x0 + x1) / 2, (y0 + y1) / 2 - 20, zz);
+      const zz = Math.max(ZMIN(), Math.min(zmax, (vp.clientWidth - 16) / (x1 - x0), (vp.clientHeight - TOPY - BOTY) / (y1 - y0 + 110)));
+      centreOn((x0 + x1) / 2, (y0 + y1) / 2 - 50, zz);
     }
     const glide = (fn) => { world.classList.add('glide'); fn(); setTimeout(() => world.classList.remove('glide'), 700); };
     const all = () => frameCells(() => true, 1);
@@ -355,7 +394,7 @@
 
   // On the sandbox, My garden opens on this land unless you chose the classic garden.
   const on = () => !!(RV.config && RV.config.sandbox) && !isOff();
-  const api = { screen, on, setOff, isOff, districtsOf, lotsOf, place, landOf, streetName, frame, toM, rng };
+  const api = { screen, on, setOff, isOff, districtsOf, lotsOf, place, landOf, turnToFit, streetName, frame, toM, rng };
   RV.land = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
