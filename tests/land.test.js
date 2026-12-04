@@ -64,4 +64,10 @@ t('turning keeps every cell and its neighbours, and picks a taller shape for a t
   const pos = new Map(); tall.forEach((v, k) => pos.set(v.id, k.split(',').map(Number)));
   const a = pos.get('0-0'), b = pos.get('1-0'); assert.strictEqual(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), 1);
 });
+t('north is straight up on screen, east straight right', () => {
+  const scr = (g) => [g[0] - g[1], g[0] + g[1]]; // screen across, down
+  const e = scr(L.gridOf([100, 0])), nn = scr(L.gridOf([0, -100]));
+  assert(e[0] > 0 && Math.abs(e[1]) < 1e-9, 'east is right');
+  assert(nn[1] < 0 && Math.abs(nn[0]) < 1e-9, 'north is up');
+});
 console.log(n + ' passed');

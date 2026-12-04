@@ -97,7 +97,7 @@
         const bb = box({ x, y, w, h });
         let ang = 0;
         if (want != null) { const got = Math.atan2(y + h / 2 - m0[1], x + w / 2 - m0[0]); ang = Math.abs(Math.atan2(Math.sin(got - want), Math.cos(got - want))) / Math.PI; }
-        const cost = ang * 1.2 + Math.abs(Math.log((bb.w / bb.h) / ratio)) * 0.8 + (bb.w * bb.h) / 4000;
+        const cost = ang * 2.5 + Math.abs(Math.log((bb.w / bb.h) / ratio)) * 0.35 + (bb.w * bb.h) / 5000;
         if (cost < bc) { bc = cost; best = { x, y }; }
       }
       placed.push({ d, L, x: best ? best.x : xe + 1, y: best ? best.y : ys, w, h });
@@ -133,6 +133,8 @@
     return cells;
   }
 
+  // Real (east, south) metres into grid units with north straight up on screen: east -> grid (1,-1), north -> (-1,-1).
+  const gridOf = (m) => [(m[0] + m[1]) * Math.SQRT1_2, (m[1] - m[0]) * Math.SQRT1_2];
   // Turn the land by quarter turns; keep the turn whose drawing fits the screen (w x h) at the largest size.
   function turnToFit(cells, w, h) {
     const rot = (x, y, k) => (k === 0 ? [x, y] : k === 1 ? [-y, x] : k === 2 ? [-x, -y] : [y, -x]);
@@ -182,7 +184,7 @@
   function scene(placed, cells, seed) {
     let gx0 = Infinity, gy0 = Infinity, gx1 = -Infinity, gy1 = -Infinity;
     cells.forEach((v, k) => { const [x, y] = k.split(',').map(Number); gx0 = Math.min(gx0, x); gy0 = Math.min(gy0, y); gx1 = Math.max(gx1, x + 1); gy1 = Math.max(gy1, y + 1); });
-    const PAD = 200;
+    const PAD = 900; // the meadow reaches well past the screen edge at any zoom
     // map grid (east, south) to the view: east goes down-right, north goes up-right
     const raw = (x, y) => [(x - y) * TW / 2 + 0, (x + y) * TH / 2];
     const cs = [raw(gx0, gy0), raw(gx1, gy0), raw(gx0, gy1), raw(gx1, gy1)];
@@ -196,19 +198,15 @@
     const o = [];
     o.push('<defs><pattern id="lstone" patternUnits="userSpaceOnUse" width="28" height="28" patternTransform="matrix(' + [TW / 56, TH / 56, -TW / 56, TH / 56, 0, 0].map((v) => v.toFixed(3)).join(',') + ')">' +
       '<rect width="28" height="28" fill="#DCCFB0"/><rect x="1.2" y="1.2" width="12.2" height="12.2" rx="3" fill="#EEE4CE"/><rect x="14.6" y="1.2" width="12.2" height="12.2" rx="3" fill="#E6DBC2"/><rect x="1.2" y="14.6" width="12.2" height="12.2" rx="3" fill="#E9DFC6"/><rect x="14.6" y="14.6" width="12.2" height="12.2" rx="3" fill="#EEE4CE"/></pattern>' +
-      '<filter id="lfog" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>' +
+      '<pattern id="lwild" patternUnits="userSpaceOnUse" width="46" height="34"><path d="M6 20 q2 -7 4 0 M12 20 q2 -6 4 0 M28 8 q2 -6 4 0 M33 30 q2 -7 4 0" stroke="#A3BD7C" stroke-width="1.6" fill="none"/><circle cx="22" cy="26" r="1.6" fill="#E9D98F"/></pattern>' +
+      '<filter id="lfog" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>' +
       '<filter id="lwisp" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="7"/></filter>' +
       '<mask id="lfogmask" maskUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '"><rect width="' + W + '" height="' + H + '" fill="#fff"/><g filter="url(#lfog)">');
-    cells.forEach((v, k) => { const [x, y] = k.split(',').map(Number); o.push('<polygon points="' + pts([P(x, y), P(x + 1, y), P(x + 1, y + 1, -SOIL), P(x, y + 1, -SOIL)]) + '" fill="#000"/>'); });
+    cells.forEach((v, k) => { const [x, y] = k.split(',').map(Number); o.push('<polygon points="' + pts([P(x - 0.15, y - 0.15), P(x + 1.15, y - 0.15), P(x + 1.15, y + 1.15), P(x - 0.15, y + 1.15)]) + '" fill="#000"/>'); });
     o.push('</g></mask></defs>');
-    o.push('<rect width="' + W + '" height="' + H + '" fill="#EAF0ED"/>');
+    // beyond the uncovered land the ground goes on as wild meadow (never an island in the sky)
+    o.push('<rect width="' + W + '" height="' + H + '" fill="#B9CF92"/><rect width="' + W + '" height="' + H + '" fill="url(#lwild)"/>');
     const order = Array.from(cells.keys()).map((k) => k.split(',').map(Number)).sort((a, b) => (a[0] + a[1]) - (b[0] + b[1]) || a[0] - b[0]);
-    // soil edges where the land meets the fog
-    order.forEach(([x, y]) => {
-      const z = at(x, y).t === 'path' ? 0 : LIFT;
-      if (!has(x, y + 1)) { const a = P(x, y + 1, z), b = P(x + 1, y + 1, z); o.push('<polygon points="' + pts([a, b, [b[0], b[1] + SOIL + z], [a[0], a[1] + SOIL + z]]) + '" fill="#8A6748"/><polygon points="' + pts([a, b, [b[0], b[1] + 9], [a[0], a[1] + 9]]) + '" fill="#7FAE4E"/>'); }
-      if (!has(x + 1, y)) { const a = P(x + 1, y, z), b = P(x + 1, y + 1, z); o.push('<polygon points="' + pts([a, b, [b[0], b[1] + SOIL + z], [a[0], a[1] + SOIL + z]]) + '" fill="#6F5139"/><polygon points="' + pts([a, b, [b[0], b[1] + 9], [a[0], a[1] + 9]]) + '" fill="#6E9C43"/>'); }
-    });
     // stone under every lot and path (the gaps between lots are the paths)
     order.forEach(([x, y]) => { if (at(x, y).t !== 'lawn') o.push('<polygon points="' + pts(quad(x, y, 0)) + '" fill="url(#lstone)"/>'); });
     // raised lawns: the ring around each district, and each lot inset so the stone shows between them
@@ -239,7 +237,7 @@
     // a sign at the top corner of each district
     decor.sort((a, b) => a[0] - b[0]).forEach((d) => o.push(d[1]));
     // fog over everything else, soft at the land's edge, with a few wisps
-    o.push('<rect width="' + W + '" height="' + H + '" fill="#EAF0ED" mask="url(#lfogmask)"/>');
+    o.push('<rect width="' + W + '" height="' + H + '" fill="#EEF2EC" opacity=".5" mask="url(#lfogmask)"/>');
     for (let i = 0; i < Math.min(14, cells.size / 6); i++) {
       const [x, y] = order[Math.floor(rand() * order.length)];
       if (has(x + 1, y) && has(x, y + 1)) continue;
@@ -270,11 +268,11 @@
     const people = live.map((x) => {
       const pt = GEO.pointOf(x.it.rv);
       const shapeArea = pt && RV.areas ? RV.areas.areaAt(S.settings, pt) : '';
-      return { id: x.it.rv.id, x, area: x.it.rv.neighborhood || shapeArea || '', m: pt && f ? toM(f, pt.lat, pt.lng) : null, street: streetName(x.it.rv.address) };
+      return { id: x.it.rv.id, x, area: x.it.rv.neighborhood || shapeArea || '', m: pt && f ? gridOf(toM(f, pt.lat, pt.lng)) : null, street: streetName(x.it.rv.address) };
     });
     const placed = place(districtsOf(people), (root.innerWidth || 390) / Math.max(200, (root.innerHeight || 800) - 230) * (TH / TW) * 1.65);
     // it's a little world, not a map: turn it a quarter at a time to whichever way fills a tall phone screen best
-    const cells = turnToFit(landOf(placed), root.innerWidth || 390, (root.innerHeight || 800) - 230);
+    const cells = landOf(placed);
     const sc = scene(placed, cells, 'land' + live.length);
     const vp = h('div', { class: 'land-vp', role: 'region', 'aria-label': 'Your garden' });
     const world = h('div', { class: 'land-world', style: { width: sc.W + 'px', height: sc.H + 'px' } });
@@ -349,14 +347,17 @@
     function clamp() {
       const w = vp.clientWidth, hh = vp.clientHeight;
       // at any zoom the land can be moved every way, as long as the middle of the screen stays over it
-      tx = Math.min(w / 2, Math.max(w / 2 - sc.W * z, tx));
-      ty = Math.min(hh / 2, Math.max(hh / 2 - sc.H * z, ty));
+      tx = Math.min(w / 2 - LX0 * z + 60, Math.max(w / 2 - LX1 * z - 60, tx));
+      ty = Math.min(hh / 2 - LY0 * z + 60, Math.max(hh / 2 - LY1 * z - 60, ty));
     }
     function centreOn(px, py, zz) { z = zz; tx = vp.clientWidth / 2 - px * z; ty = (TOPY + vp.clientHeight - BOTY) / 2 - py * z; clamp(); apply(); }
     const TOPY = 40, BOTY = 96; // the chips above, the buttons below
     const PICKZ = 0.8; // the closeness a tapped plant glides to
     const ZMAX = 0.95; // close enough to read faces and names; any closer and the plants get too big
-    const ZMIN = () => Math.min(0.9, Math.max(0.15, Math.min(vp.clientWidth / sc.W, vp.clientHeight / sc.H)));
+    // the farthest out: the whole land just fits (the meadow around it is endless)
+    let LX0 = Infinity, LX1 = -Infinity, LY0 = Infinity, LY1 = -Infinity;
+    cells.forEach((v, k) => { const [x, y] = k.split(',').map(Number); [sc.P(x, y), sc.P(x + 1, y), sc.P(x, y + 1), sc.P(x + 1, y + 1)].forEach((q) => { LX0 = Math.min(LX0, q[0]); LX1 = Math.max(LX1, q[0]); LY0 = Math.min(LY0, q[1]); LY1 = Math.max(LY1, q[1]); }); });
+    const ZMIN = () => Math.min(0.6, Math.max(0.1, Math.min((vp.clientWidth - 20) / (LX1 - LX0), (vp.clientHeight - 140) / (LY1 - LY0 + 90))));
     function frameCells(test, zmax) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       cells.forEach((v, k) => { if (!test(v)) return; const [x, y] = k.split(',').map(Number); [sc.P(x, y), sc.P(x + 1, y), sc.P(x, y + 1), sc.P(x + 1, y + 1)].forEach((p) => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); });
@@ -372,7 +373,9 @@
       h('button', { type: 'button', role: 'menuitem', class: 'all', onclick: () => { list.hidden = true; unpick(); glide(all); } }, h('span', null, 'Whole garden')),
       h('button', { type: 'button', role: 'menuitem', class: 'classic', onclick: () => { setOff(true); root.dispatchEvent(new HashChangeEvent('hashchange')); } }, h('span', null, 'Classic garden')));
     const listBtn = h('button', { class: 'land-dist', type: 'button', 'aria-label': 'Districts', onclick: () => { list.hidden = !list.hidden; } }, icon('pin', 20));
-    vp.append(list, listBtn);
+    const compass = h('div', { class: 'land-compass', 'aria-label': 'North is up', role: 'img' },
+      h('span', { class: 'n' }, 'N'), h('i', { 'aria-hidden': 'true' }));
+    vp.append(list, listBtn, compass);
     const ptrs = new Map();
     let moved = false, start = null, downOn = null;
     vp.addEventListener('pointerdown', (e) => {
@@ -420,7 +423,7 @@
       z = Math.max(ZMIN(), Math.min(ZMAX, z * Math.exp(-e.deltaY * 0.0015)));
       tx = mx - wx * z; ty = my - wy * z; clamp(); apply();
     }, { passive: false });
-    requestAnimationFrame(() => { if (camMemo) { z = camMemo.z; tx = camMemo.tx; ty = camMemo.ty; clamp(); apply(); } else all(); });
+    requestAnimationFrame(() => { if (camMemo) { z = camMemo.z; tx = camMemo.tx; ty = camMemo.ty; clamp(); apply(); } else frameCells((v) => v.di === 0, 0.62); });
     const onResize = () => { clamp(); apply(); };
     root.addEventListener('resize', onResize);
     document.body.classList.add('landview');
@@ -429,7 +432,7 @@
 
   // On the sandbox, My garden opens on this land unless you chose the classic garden.
   const on = () => !!(RV.config && RV.config.sandbox) && !isOff();
-  const api = { screen, on, setOff, isOff, districtsOf, lotsOf, place, landOf, turnToFit, streetName, frame, toM, rng };
+  const api = { screen, on, setOff, isOff, districtsOf, lotsOf, place, landOf, turnToFit, gridOf, streetName, frame, toM, rng };
   RV.land = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
