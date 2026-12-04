@@ -76,7 +76,7 @@
   function place(ds, ratio) {
     ratio = ratio || 0.7;
     const placed = [];
-    const hits = (x, y, w, h) => placed.some((q) => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h);
+    const hits = (x, y, w, h) => placed.some((q) => x + 1 < q.x + q.w && q.x + 1 < x + w && y + 1 < q.y + q.h && q.y + 1 < y + h); // lawn rings may share a row
     const near = (x, y, w, h) => placed.some((q) => x <= q.x + q.w && q.x <= x + w && y <= q.y + q.h && q.y <= y + h);
     const c0 = (ds.find((d) => d.c) || {}).c || [0, 0];
     const box = (extra) => {
@@ -85,7 +85,7 @@
       return { w: (u1 - u0) * 1.65, h: v1 - v0 }; // on screen a cell is about 1.65 times as wide as it is tall
     };
     ds.forEach((d, i) => {
-      const L = lotsOf(d), w = L.cols, h = L.rows;
+      const L = lotsOf(d), w = L.cols + 2, h = L.rows + 2;
       if (!i) { placed.push({ d, L, x: -Math.floor(w / 2), y: -Math.floor(h / 2), w, h }); return; }
       const want = d.c && Math.hypot(d.c[0] - c0[0], d.c[1] - c0[1]) > 1 ? Math.atan2(d.c[1] - c0[1], d.c[0] - c0[0]) : null;
       let xs = Infinity, xe = -Infinity, ys = Infinity, ye = -Infinity;
@@ -111,8 +111,8 @@
     const set = (x, y, v) => { const k = x + ',' + y; const cur = cells.get(k); if (!cur || (cur.t === 'path' && v.t !== 'path')) cells.set(k, v); };
     placed.forEach((q, di) => {
       // a district's lots; a short last row leaves lawn, not empty lots
-      for (let r = 0; r < q.L.rows; r++) for (let c = 0; c < q.L.cols; c++) set(q.x + c, q.y + r, { t: 'lawn', di });
-      q.L.cells.forEach((l) => cells.set((q.x + l.gx) + ',' + (q.y + l.gy), { t: 'lot', di, p: l.p }));
+      for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) set(x, y, { t: 'lawn', di });
+      q.L.cells.forEach((l) => cells.set((q.x + 1 + l.gx) + ',' + (q.y + 1 + l.gy), { t: 'lot', di, p: l.p }));
     });
     // join each district to the land placed before it with a stone path, if they don't touch
     const touches = (a, b) => a.x <= b.x + b.w && b.x <= a.x + a.w && a.y <= b.y + b.h && b.y <= a.y + a.h;
@@ -217,7 +217,7 @@
       const v = at(x, y);
       if (v.t === 'path') return;
       const g = GRASS[(v.di || 0) % GRASS.length];
-      const ins = v.t === 'lot' ? 0.11 : 0;
+      const ins = v.t === 'lot' ? 0.17 : 0;
       const q = quad(x, y, LIFT, ins);
       const fl = v.t === 'lot' || (has(x, y + 1) && at(x, y + 1).t !== 'lawn');
       const fr = v.t === 'lot' || (has(x + 1, y) && at(x + 1, y).t !== 'lawn');
@@ -226,7 +226,7 @@
       o.push('<polygon points="' + pts(q) + '" fill="' + g[(x + y) & 1] + '"/>');
       const c = P(x + 0.5, y + 0.5, LIFT);
       if (v.t === 'lot' && v.p) {
-        decor.push([c[1] - 1, '<ellipse cx="' + c[0].toFixed(1) + '" cy="' + (c[1] + 4).toFixed(1) + '" rx="40" ry="16" fill="#CDBF9F"/><ellipse cx="' + c[0].toFixed(1) + '" cy="' + (c[1] + 3).toFixed(1) + '" rx="37" ry="14.5" fill="#EDE3CC"/>']);
+        decor.push([c[1] - 1, '<ellipse cx="' + c[0].toFixed(1) + '" cy="' + (c[1] + 4).toFixed(1) + '" rx="31" ry="13" fill="#CDBF9F"/><ellipse cx="' + c[0].toFixed(1) + '" cy="' + (c[1] + 3).toFixed(1) + '" rx="28" ry="11.5" fill="#EDE3CC"/>']);
       } else if (v.t === 'lot') {
         decor.push([c[1], flowers(c[0], c[1], rand)]);
       } else {
@@ -261,7 +261,7 @@
     const ST = RV.store, S = ST.S, G = RV.garden, GEO = RV.geo, UI = RV.ui, Lg = RV.logic, SC = RV.screens;
     const now = new Date();
     const live = ST.items().filter((i) => i.att.state !== 'closed').map((it) => ({ it, st: G.forItem(it, S.settings, now) })).filter((x) => x.st.form);
-    const classicBtn = h('button', { class: 'land-classic', type: 'button', onclick: () => { setOff(true); root.dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Classic garden');
+    const classicBtn = h('button', { class: 'btn sm', type: 'button', onclick: () => { setOff(true); root.dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Classic garden');
     const base = { title: 'My garden', noRerender: true };
     if (!live.length) return Object.assign(base, { el: h('div', { class: 'land-empty' }, h('p', null, 'Your garden grows a lot for each person you add.'), classicBtn) });
     // where people are, in metres, used only to group them and to point districts the right way
@@ -286,23 +286,49 @@
     live.forEach((x) => { const fn = (x.it.rv.name || '').trim().split(/\s+/)[0].toLowerCase(); firstN[fn] = (firstN[fn] || 0) + 1; });
     const stake = (n) => { const w = String(n || '').trim().split(/\s+/); const fn = w[0] || ''; return firstN[fn.toLowerCase()] > 1 && w[1] ? fn + ' ' + w[1][0] + '.' : fn; };
     const spots = [];
-    cells.forEach((v, k) => { if (v.p) { const [x, y] = k.split(',').map(Number); spots.push({ p: v.p, di: v.di, xy: sc.P(x + 0.5, y + 0.5, LIFT) }); } });
+    cells.forEach((v, k) => { if (v.p) { const [x, y] = k.split(',').map(Number); v.p.gx = x; v.p.gy = y; spots.push({ p: v.p, di: v.di, xy: sc.P(x + 0.5, y + 0.5, LIFT) }); } });
     spots.sort((a, b) => a.xy[1] - b.xy[1]);
     let sel = null;
+    const NV = RV.nextvisit, U = RV.util, F = RV.forms;
+    const lbl = (k, d) => (S.settings.labels && S.settings.labels[k]) || d;
+    function cardFor(p) {
+      const it = p.x.it, rv = it.rv, st = p.x.st;
+      const study = Lg.isStudyStage ? Lg.isStudyStage(S.settings, rv.stage) : false;
+      const lastV = (it.entries || []).filter((e) => !e.deletedAt && e.type === 'visit').map((e) => e.at).sort().pop();
+      const nv = NV ? NV.of(rv, it.entries, now) : { state: 'none' };
+      const fact = (k, v) => h('div', { class: 'lcf' }, h('span', null, k), h('b', null, v));
+      const grow = st.need && st.next ? h('div', { class: 'lcg' },
+        h('div', { class: 'gprog', role: 'img', 'aria-label': 'Growth toward the next stage: ' + st.have + ' of ' + st.need }, h('i', { style: { width: Math.round(100 * Math.min(1, st.have / st.need)) + '%' } })),
+        h('span', null, (st.need - st.have) + ' more ' + (st.studyTrack || study ? (st.need - st.have === 1 ? 'study' : 'studies') : (st.need - st.have === 1 ? 'conversation' : 'conversations')) + ' to grow')) : null;
+      return [
+        h('div', { class: 'lch' },
+          h('div', { class: 'lcn' }, h('b', null, rv.name), h('span', null, [Lg.shownName(S.settings, rv.stage), String(rv.address || '').split(',')[0].trim()].filter(Boolean).join(' · '))),
+          h('a', { class: 'lco', href: '#/rv/' + rv.id }, 'Open', icon('right', 16))),
+        grow,
+        h('div', { class: 'lcfs' },
+          fact('Last visit', lastV ? U.fmtDate(U.toDateStr(new Date(lastV)), now) : '—'),
+          fact('Next visit', nv.state === 'none' ? '—' : (nv.state === 'passed' ? 'Was ' : '') + NV.whenText(nv.date, nv.time, now))),
+        rv.whatsNext ? h('div', { class: 'lcd' }, h('span', null, 'Discuss next time'), h('p', null, rv.whatsNext)) : null,
+        h('div', { class: 'lcb' },
+          h('button', { class: 'btn', type: 'button', onclick: () => UI.doNotHome(rv.id) }, lbl('notHome', 'Not home')),
+          h('button', { class: 'btn primary', type: 'button', onclick: () => F.visitDialog(rv.id) }, study ? lbl('logStudy', 'Log study') : lbl('recordVisit', 'Record a visit'))),
+      ];
+    }
     function pick(el, p) {
       if (sel) sel.classList.remove('sel');
       sel = el; el.classList.add('sel');
-      const rv = p.x.it.rv;
-      card.replaceChildren(
-        h('div', { class: 'gct' }, h('b', null, rv.name), h('span', null, [Lg.shownName(S.settings, rv.stage), String(rv.address || '').split(',')[0].trim()].filter(Boolean).join(' · '))),
-        h('a', { class: 'btn sm', href: '#/rv/' + rv.id }, 'Open'),
-        h('button', { class: 'btn primary sm', type: 'button', onclick: () => UI.openNav(UI.navTarget(rv)) }, 'Directions'));
+      card.replaceChildren(h('div', { class: 'lgrab', 'aria-hidden': 'true' }), ...cardFor(p).filter(Boolean));
       card.hidden = false;
+      requestAnimationFrame(() => card.classList.add('up'));
+      // glide to a standard closeness, the plant in the space above the card
+      const xy = sc.P(p.gx + 0.5, p.gy + 0.5, LIFT);
+      glide(() => { z = PICKZ; tx = vp.clientWidth / 2 - xy[0] * z; ty = Math.max(90, (vp.clientHeight - card.offsetHeight - 40) * 0.55) - (xy[1] - 40) * z; clamp(); apply(); });
     }
+    function unpick() { if (sel) { sel.classList.remove('sel'); sel = null; } card.classList.remove('up'); setTimeout(() => { if (!sel) card.hidden = true; }, 260); }
     spots.forEach((s) => {
       const x = s.p.x;
       const el = h('button', { class: 'land-plant', type: 'button', 'aria-label': x.it.rv.name + ', ' + (x.st.word || Lg.shownName(S.settings, x.it.rv.stage)), style: { left: s.xy[0] + 'px', top: s.xy[1] + 'px' } });
-      el.appendChild(SC.plantOf(x.st, 'xl', { vid: x.it.rv.id }));
+      el.appendChild(SC.plantOf(x.st, 'lg', { vid: x.it.rv.id }));
       const nm = stake(x.it.rv.name);
       if (nm) el.appendChild(h('span', { class: 'land-stake', 'aria-hidden': 'true' }, nm));
       el.addEventListener('click', (e) => { if (e.detail) return; pick(el, s.p); }); // keyboard; touches are handled on lift
@@ -319,14 +345,16 @@
     });
     // the camera: fixed angle; pan, pinch, wheel
     let z = 1, tx = 0, ty = 0;
-    const apply = () => { world.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')'; camMemo = { z, tx, ty }; };
+    const apply = () => { world.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + z + ')'; world.classList.toggle('far', z < 0.55); camMemo = { z, tx, ty }; };
     function clamp() {
       const w = vp.clientWidth, hh = vp.clientHeight;
-      if (sc.W * z < w) tx = (w - sc.W * z) / 2; else tx = Math.min(0, Math.max(w - sc.W * z, tx));
-      if (sc.H * z < hh) ty = (hh - sc.H * z) / 2; else ty = Math.min(0, Math.max(hh - sc.H * z, ty));
+      // at any zoom the land can be moved every way, as long as the middle of the screen stays over it
+      tx = Math.min(w / 2, Math.max(w / 2 - sc.W * z, tx));
+      ty = Math.min(hh / 2, Math.max(hh / 2 - sc.H * z, ty));
     }
     function centreOn(px, py, zz) { z = zz; tx = vp.clientWidth / 2 - px * z; ty = (TOPY + vp.clientHeight - BOTY) / 2 - py * z; clamp(); apply(); }
-    const TOPY = 70, BOTY = 96; // the chips above, the buttons below
+    const TOPY = 40, BOTY = 96; // the chips above, the buttons below
+    const PICKZ = 0.8; // the closeness a tapped plant glides to
     const ZMAX = 0.95; // close enough to read faces and names; any closer and the plants get too big
     const ZMIN = () => Math.min(0.9, Math.max(0.15, Math.min(vp.clientWidth / sc.W, vp.clientHeight / sc.H)));
     function frameCells(test, zmax) {
@@ -337,14 +365,19 @@
     }
     const glide = (fn) => { world.classList.add('glide'); fn(); setTimeout(() => world.classList.remove('glide'), 700); };
     const all = () => frameCells(() => true, ZMAX);
-    // districts: a chip frames one
-    const chips = placed.length > 1 ? h('nav', { class: 'land-chips', 'aria-label': 'Districts' }, placed.map((q, di) => h('button', { type: 'button', class: 'land-chip', onclick: () => glide(() => frameCells((v) => v.di === di, ZMAX)) }, q.d.name))) : null;
-    const home = h('button', { class: 'land-home', type: 'button', 'aria-label': 'See your whole garden', onclick: () => glide(all) }, icon('home', 20));
-    vp.append(...[chips, home, classicBtn].filter(Boolean));
+    // districts: one small button opens their list (chips over the land were in the way); Classic garden is there too
+    const list = h('div', { class: 'land-list', hidden: true, role: 'menu' },
+      placed.map((q, di) => h('button', { type: 'button', role: 'menuitem', onclick: () => { list.hidden = true; unpick(); glide(() => frameCells((v) => v.di === di, ZMAX)); } },
+        h('span', null, q.d.name), h('small', null, String(q.d.ps.length)))),
+      h('button', { type: 'button', role: 'menuitem', class: 'all', onclick: () => { list.hidden = true; unpick(); glide(all); } }, h('span', null, 'Whole garden')),
+      h('button', { type: 'button', role: 'menuitem', class: 'classic', onclick: () => { setOff(true); root.dispatchEvent(new HashChangeEvent('hashchange')); } }, h('span', null, 'Classic garden')));
+    const listBtn = h('button', { class: 'land-dist', type: 'button', 'aria-label': 'Districts', onclick: () => { list.hidden = !list.hidden; } }, icon('pin', 20));
+    vp.append(list, listBtn);
     const ptrs = new Map();
     let moved = false, start = null, downOn = null;
     vp.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.land-card, .land-chips, .land-home, .land-classic')) return;
+      if (e.target.closest('.land-card, .land-list, .land-dist')) return;
+      list.hidden = true;
       ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       if (ptrs.size === 1) downOn = e.target.closest('.land-plant');
       moved = false; start = { x: e.clientX, y: e.clientY, tx, ty, z, d: null, m: null };
@@ -374,7 +407,7 @@
       if (!ptrs.size) {
         if (!moved) {
           if (downOn && downOn._p) pick(downOn, downOn._p);
-          else { card.hidden = true; if (sel) { sel.classList.remove('sel'); sel = null; } }
+          else unpick();
         }
         start = null; downOn = null;
       }
