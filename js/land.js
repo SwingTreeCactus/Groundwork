@@ -70,12 +70,54 @@
     try { const c = JSON.parse(root.localStorage.getItem(LS) || 'null'); if (c && c.box.join() === box.join() && Date.now() - c.at < MONTH) return c.data; } catch (e) { /* ignore */ }
     return null;
   }
+  // The streets from the same vector tiles the Interested map draws (OpenFreeMap), read by an unseen MapLibre map
+  // sized so the land fits at street zoom. box: [south, west, north, east].
+  async function fromTiles(box) {
+    if (!RV.gmap || !RV.gmap.loadLib) throw new Error('no map');
+    const lib = await RV.gmap.loadLib(), style = await RV.gmap.baseStyle();
+    const [s, w, n, e] = box;
+    const my = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
+    let z = 14.2, W, H;
+    for (;;) { const ws = 512 * Math.pow(2, z); W = Math.ceil((e - w) / 360 * ws); H = Math.ceil((my(s) - my(n)) * ws); if (Math.max(W, H) <= 1800 || z <= 12.2) break; z -= 0.5; }
+    W = Math.max(64, Math.min(1800, W)); H = Math.max(64, Math.min(1800, H));
+    const div = document.createElement('div');
+    div.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + W + 'px;height:' + H + 'px;pointer-events:none';
+    document.body.appendChild(div);
+    let map = null;
+    try {
+      map = new lib.Map({ container: div, style, interactive: false, attributionControl: false, center: [(w + e) / 2, (s + n) / 2], zoom: z, fadeDuration: 0 });
+      await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('slow')), 40000); map.once('idle', () => { clearTimeout(t); res(); }); map.on('error', (ev) => { if (ev && ev.error && /tile|style|fetch/i.test(String(ev.error.message))) { clearTimeout(t); rej(ev.error); } }); });
+      const src = Object.keys(map.getStyle().sources).find((k) => map.getSource(k).type === 'vector');
+      const q = (layer) => { try { return map.querySourceFeatures(src, { sourceLayer: layer }); } catch (err) { return []; } };
+      const lines = (g) => (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []);
+      const outers = (g) => (g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((pp) => pp[0]) : []);
+      const ll = (cs) => cs.map((c) => [Math.round(c[1] * 1e6) / 1e6, Math.round(c[0] * 1e6) / 1e6]);
+      const out = [];
+      const ROADS = /^(motorway|trunk|primary|secondary|tertiary|minor|residential|unclassified|living_street|street)$/;
+      q('transportation').forEach((f) => {
+        const p = f.properties || {};
+        if (!ROADS.test(p.class || '') || p.brunnel === 'tunnel') return;
+        lines(f.geometry).forEach((cs) => out.push({ k: 'road', w: /^(motorway|trunk|primary|secondary)$/.test(p.class) ? 2 : 1, g: ll(cs) }));
+      });
+      q('park').forEach((f) => outers(f.geometry).forEach((cs) => out.push({ k: 'park', w: 1, g: ll(cs) })));
+      q('water').forEach((f) => outers(f.geometry).forEach((cs) => out.push({ k: 'water', w: 1, g: ll(cs) })));
+      q('waterway').forEach((f) => { if (/^(river|canal|stream)$/.test((f.properties || {}).class || '')) lines(f.geometry).forEach((cs) => out.push({ k: 'river', w: 1, g: ll(cs) })); });
+      if (!out.some((x) => x.k === 'road')) throw new Error('no streets in the tiles');
+      return out;
+    } finally { try { if (map) map.remove(); } catch (err) { /* ignore */ } div.remove(); }
+  }
   const SERVERS = [OVERPASS, 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
   // polys: the land's rings as [[lat, lng], ...]; only what lies inside them is asked for (a whole box can be too big)
   async function loadMap(box, polys) {
     const hit = cached(box);
     if (hit) return hit;
     if (root.__RV_LAND_MAP) return root.__RV_LAND_MAP; // tests
+    let tileWhy = '';
+    try {
+      const data = await fromTiles(box);
+      try { root.localStorage.setItem(LS, JSON.stringify({ box, at: Date.now(), data })); } catch (e) { /* full: draw anyway */ }
+      return data;
+    } catch (e) { tileWhy = String((e && e.message) || e).slice(0, 40); }
     const parts = [];
     polys.forEach((ring) => {
       const pf = '(poly:"' + ring.map((p) => p[0].toFixed(5) + ' ' + p[1].toFixed(5)).join(' ') + '")';
@@ -91,7 +133,7 @@
         why = 'server ' + r.status;
       } catch (e) { why = root.navigator && root.navigator.onLine === false ? 'offline' : 'no answer'; }
     }
-    if (!j) { const e = new Error('Streets unavailable'); e.why = why; throw e; }
+    if (!j) { const e = new Error('Streets unavailable'); e.why = 'map: ' + tileWhy + '; osm: ' + why; throw e; }
     // keep only what the drawing needs
     const data = (j.elements || []).filter((e) => e.type === 'way' && e.geometry).map((e) => {
       const t = e.tags || {};
