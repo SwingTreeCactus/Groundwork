@@ -301,6 +301,12 @@
     const calendarCards = () => { if (!RV.calendar) return; if (RV.calendar.maybeNews()) return; if (RV.review && RV.review.maybe()) return; RV.calendar.maybeLookBack(); };
     setTimeout(calendarCards, 1400);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(calendarCards, 1400); });
+    // the sandbox (test copy) says so: a label at the top, its own tab and Home Screen name
+    if (RV.config.sandbox) {
+      document.body.classList.add('sandbox');
+      document.title = 'Groundwork Sandbox';
+      const t = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (t) t.content = 'GW Sandbox';
+    }
     registerSW();
     RV.drive.start();
     // v2.52: keep the reminders helper's dates current (only while reminders are on), and refresh them once on open

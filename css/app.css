@@ -2632,3 +2632,8 @@ button.household .hhlbl, div.household .hhlbl { display: flex; align-items: cent
 .a2done { display: inline-flex; align-items: center; gap: 6px; color: var(--green-t); font-weight: 500; }
 .a2sheet .a2note { margin-bottom: 14px; }
 .a2hs .a2note { font-size: .9rem; }
+
+/* Sandbox (test copy): a small clay label at the top; it never takes taps */
+body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); z-index: 99999;
+  background: #B4583A; color: #fff; font: 600 10px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px 4px;
+  border-radius: 0 0 7px 7px; pointer-events: none; }
