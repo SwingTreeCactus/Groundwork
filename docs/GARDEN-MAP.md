@@ -1,6 +1,6 @@
-# Garden as the map (idea, 2026-12-03/04, not built)
+# Garden as the map (2026-12-03/04; stage 1 built on Sandbox)
 
-Mark's idea: make My garden explorable and tied to the real territory, since the Contacts map and My garden feel redundant. Explored on the design canvas "Groundwork garden map" (https://claude.ai/artifact/WB7BvL81KJzwZougiAqgqG). The current look is the artboard "Stone paths, soft fog" (Land3). Nothing built; no code until Mark says build, and only via the sandbox (below).
+Mark's idea: make My garden explorable and tied to the real territory, since the Contacts map and My garden feel redundant. Explored on the design canvas "Groundwork garden map" (https://claude.ai/artifact/WB7BvL81KJzwZougiAqgqG). The current look is the artboard "Stone paths, soft fog" (Land3). Built in stages on the Sandbox branch only, each when Mark says: 1 look and feel (built), 2 growth (fog clearing, pencil to stone, home patch, archived spots), 3 details (zoom-in card, the appearing moment, offline streets, the Contacts map question).
 
 ## Directions tried
 - Top-down garden map (areas as fenced plots, streets as stone paths): not more pleasing than today's garden.
@@ -36,8 +36,8 @@ Mark's idea: make My garden explorable and tied to the real territory, since the
 - Whether the Contacts map view goes once the garden is the map.
 - How a large real area fits the grid view; offline: cache the street data for your areas.
 
-## Sandbox (recommended before any build; real users are on mygroundwork.app)
-GitHub Pages serves `main` at mygroundwork.app. Plan: a `sandbox` branch deployed by Cloudflare Pages (production branch `sandbox`, no build, output `/`) to a *.pages.dev address; separate origin means separate on-device data. Cautions: never connect Drive in the sandbox with the real Google account (same Groundwork folder); Clean up and Drive sign-in won't work there until the workers' ALLOWED_ORIGIN and the Google client allow the sandbox origin. Code changes proposed (not yet approved): stats off on any host but mygroundwork.app, and a visible Sandbox label and different app name there. Pushing needs a session with write access to the repo.
+## Sandbox
+Set up 2026-12-04: branch `Sandbox`, Cloudflare Worker `groundworksandbox` at https://groundworksandbox.swingtreecactus.workers.dev (see the handover). Never connect Drive there with the real Google account.
 
 ## Stage 1, built on Sandbox (2026-12-04)
 - js/land.js, shown in My garden on the sandbox only (`RV.config.sandbox`); "Classic garden" switches back (localStorage `rvapp.landOff`), and a Map button on the classic garden returns. Off the sandbox nothing changes.
