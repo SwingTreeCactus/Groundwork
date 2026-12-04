@@ -793,7 +793,13 @@
       return garden(key);
     }
     if (focusReq) return garden(focusReq);
-    return garden();
+    // sandbox: My garden opens on the map of your territory (js/land.js), unless the classic garden was chosen
+    if (!sub && RV.land && RV.land.on()) return RV.land.screen();
+    const g = garden();
+    if (RV.land && RV.config.sandbox && RV.land.isOff()) {
+      g.actions = (g.actions || []).concat([h('button', { class: 'btn sm land-back', type: 'button', onclick: () => { RV.land.setOff(false); root.dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Map')]);
+    }
+    return g;
   }
   RV.screens.insights = insights;
 })(window);

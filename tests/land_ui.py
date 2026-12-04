@@ -1,0 +1,119 @@
+"""The garden as a map (sandbox, stage 1, js/land.js): on the sandbox My garden opens on the land; areas with shapes
+and clearings around contacts outside them; streets from (stubbed) OpenStreetMap as stone paths; a plant per placed
+contact with a name stake; tapping one shows its card; area chips and the home button move the view; Classic garden
+switches back and Map returns. Off the sandbox nothing changes.
+Run: python3 tests/land_ui.py [shots dir]"""
+import http.server, socketserver, threading, functools, sys, os, json
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); PORT = 8811
+SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
+if SHOTS: os.makedirs(SHOTS, exist_ok=True)
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+socketserver.TCPServer.allow_reuse_address = True
+srv = socketserver.TCPServer(('127.0.0.1', PORT), functools.partial(Q, directory=ROOT)); threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = f'http://127.0.0.1:{PORT}/'
+ok = bad = 0
+def check(c, label):
+    global ok, bad
+    print(('  ok  ' if c else 'FAIL  ') + label)
+    if c: ok += 1
+    else: bad += 1
+def shot(pg, n):
+    if SHOTS: pg.screenshot(path=os.path.join(SHOTS, n + '.png'))
+
+LAT0, LNG0 = 37.9700, -121.3000
+DLAT, DLNG = 0.0010, 0.00127   # about 111 m each way
+# a street grid with one diagonal avenue, a park, a canal
+roads = []
+for i in range(-2, 14):
+    roads.append({'k': 'road', 'w': 2 if i == 5 else 1, 'g': [[LAT0 + i * DLAT, LNG0 - 3 * DLNG], [LAT0 + i * DLAT, LNG0 + 14 * DLNG]]})
+    roads.append({'k': 'road', 'w': 1, 'g': [[LAT0 - 3 * DLAT, LNG0 + i * DLNG], [LAT0 + 14 * DLAT, LNG0 + i * DLNG]]})
+roads.append({'k': 'road', 'w': 2, 'g': [[LAT0 - 2 * DLAT, LNG0 - 2 * DLNG], [LAT0 + 12 * DLAT, LNG0 + 12 * DLNG]]})
+park = {'k': 'park', 'w': 1, 'g': [[LAT0 + 2.15 * DLAT, LNG0 + 1.15 * DLNG], [LAT0 + 2.15 * DLAT, LNG0 + 1.85 * DLNG], [LAT0 + 2.85 * DLAT, LNG0 + 1.85 * DLNG], [LAT0 + 2.85 * DLAT, LNG0 + 1.15 * DLNG]]}
+canal = {'k': 'river', 'w': 1, 'g': [[LAT0 + 6.4 * DLAT, LNG0 - 3 * DLNG], [LAT0 + 6.2 * DLAT, LNG0 + 4 * DLNG], [LAT0 + 6.6 * DLAT, LNG0 + 14 * DLNG]]}
+MAP = roads + [park, canal]
+OAK = [[LNG0 - 0.2 * DLNG, LAT0 - 0.2 * DLAT], [LNG0 + 4.2 * DLNG, LAT0 - 0.2 * DLAT], [LNG0 + 4.2 * DLNG, LAT0 + 4.2 * DLAT], [LNG0 - 0.2 * DLNG, LAT0 + 4.2 * DLAT]]
+LAKE = [[LNG0 + 6.0 * DLNG, LAT0 + 1.0 * DLAT], [LNG0 + 9.5 * DLNG, LAT0 + 1.0 * DLAT], [LNG0 + 9.5 * DLNG, LAT0 + 4.5 * DLAT], [LNG0 + 6.0 * DLNG, LAT0 + 4.5 * DLAT]]
+PEOPLE = [  # name, stage, area, (lat, lng) as block fractions, visits
+    ('Ana Ruiz', 'return', 'Oak Park', (0.5, 0.5), 4), ('Daniel Ortiz', 'study', 'Oak Park', (1.5, 2.6), 6),
+    ('Maria Lopez', 'cultivating', 'Oak Park', (3.5, 0.5), 3), ('Sam Lee', 'initial', 'Oak Park', (2.5, 3.5), 1),
+    ('Grace Kim', 'return', 'Oak Park', (0.6, 3.4), 5), ('Tom Park', 'potential', 'Oak Park', (3.4, 3.5), 0),
+    ('Lena Shaw', 'return', 'Lakeview', (2.5, 7.5), 3), ('Omar Haddad', 'initial', 'Lakeview', (3.5, 8.6), 1),
+    ('Rosa Diaz', 'cultivating', '', (8.5, 2.5), 2),
+]
+
+def seed(pg):
+    return pg.evaluate("""([oak, lake, people, lat0, lng0, dlat, dlng]) => { const S = RV.store;
+      S.saveSettings((s) => { s.lists.neighborhoods = ['Oak Park', 'Lakeview']; s.areaShapes = [
+        { id: 'op', area: 'Oak Park', pts: oak }, { id: 'lv', area: 'Lakeview', pts: lake }]; });
+      const ids = {};
+      people.forEach(([name, stage, area, at, n]) => {
+        const lat = lat0 + at[0] * dlat, lng = lng0 + at[1] * dlng;
+        const r = S.addRv({ name, stage, address: (100 + n) + ' Oak St, Stockton', neighborhood: area, geo: { lat, lng, acc: 8, at: new Date().toISOString() } });
+        ids[name] = r.id;
+        for (let i = 0; i < n; i++) { const d = new Date(Date.now() - (i * 9 + 2) * 86400000); S.logVisit ? S.logVisit(r.id, { at: d.toISOString(), note: 'Talked ' + i }) : null; }
+      });
+      S.flush(); return ids; }""", [OAK, LAKE, PEOPLE, LAT0, LNG0, DLAT, DLNG])
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    def context(sandbox):
+        ctx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True)
+        ctx.add_init_script("window.__RV_STATS = ''; window.__RV_SURPRISE = 0; window.__RV_STARTER = 'off'; window.RV_NO_SW = true; window.__RV_LAND_MAP = %s; %s" % (json.dumps(MAP), 'window.__RV_SANDBOX = 1;' if sandbox else ''))
+        ctx.route('https://tiles.openfreemap.org/**', lambda r: r.fulfill(status=200, content_type='application/json', body='{"version":8,"sources":{},"layers":[]}'))
+        ctx.route('https://nominatim.openstreetmap.org/**', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
+        ctx.route('https://overpass-api.de/**', lambda r: r.fulfill(status=500, body=''))
+        return ctx
+    ctx = context(True)
+    pg = ctx.new_page()
+    errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(URL + '#/home'); pg.wait_for_selector('.tabbar .tab')
+    check(pg.evaluate("document.body.classList.contains('sandbox')"), 'the sandbox label is on')
+    ids = seed(pg)
+    pg.goto(URL + '#/insights'); pg.wait_for_selector('.land-vp svg'); pg.wait_for_timeout(500)
+    want = pg.evaluate("RV.store.items().filter((i) => i.att.state !== 'closed' && RV.garden.forItem(i, RV.store.S.settings, new Date()).form && RV.geo.pointOf(i.rv)).length")
+    check(want == 8 and pg.locator('.land-plant').count() == want, 'a plant for every placed contact with a plant (%d of %d)' % (pg.locator('.land-plant').count(), want))
+    check(pg.locator('.land-stake').count() == want, 'each with a name stake')
+    check(pg.locator('.land-vp svg polyline').count() > 20, 'streets drawn as paths')
+    check(pg.locator('.land-chip').count() == 2, 'area chips for Oak Park and Lakeview (%s)' % pg.locator('.land-chip').all_inner_texts())
+    shot(pg, 'l1-land')
+    # tap a plant: its card
+    name = pg.evaluate("(() => { const v = Array.from(document.querySelectorAll('.land-plant')).find((e) => { const r = e.getBoundingClientRect(); return r.left > 10 && r.right < 380 && r.top > 120 && r.bottom < 700; }); return v ? v.getAttribute('aria-label').split(',')[0] : ''; })()")
+    pl = pg.locator('.land-plant[aria-label^="%s"]' % name)
+    bb = pl.bounding_box(); pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] * 0.6)
+    pg.wait_for_timeout(200)
+    check(pg.locator('.land-card:not([hidden])').count() == 1 and name in pg.locator('.land-card').inner_text(), 'tapping a plant shows its card (%s)' % name)
+    check(pg.locator('.land-card a:has-text("Open")').get_attribute('href') == '#/rv/' + ids[name], 'Open goes to the contact')
+    shot(pg, 'l2-card')
+    # drag pans the view and doesn't pick a plant
+    t0 = pg.evaluate("document.querySelector('.land-world').style.transform")
+    pg.mouse.move(200, 500); pg.mouse.down(); pg.mouse.move(120, 430, steps=6); pg.mouse.up(); pg.wait_for_timeout(100)
+    t1 = pg.evaluate("document.querySelector('.land-world').style.transform")
+    check(t0 != t1, 'dragging pans the land')
+    pg.mouse.click(30, 760 - 300); pg.wait_for_timeout(100)
+    check(pg.locator('.land-card').is_hidden(), 'tapping empty ground closes the card')
+    # zoom with the wheel
+    pg.mouse.move(195, 420); pg.mouse.wheel(0, -400); pg.wait_for_timeout(100)
+    check('scale(' in pg.evaluate("document.querySelector('.land-world').style.transform"), 'zoom changes the scale')
+    shot(pg, 'l3-zoomed')
+    pg.click('.land-chip:has-text("Lakeview")'); pg.wait_for_timeout(800)
+    shot(pg, 'l4-lakeview')
+    pg.click('.land-home'); pg.wait_for_timeout(800)
+    # classic and back
+    pg.click('.land-classic'); pg.wait_for_timeout(500)
+    check(pg.locator('.land-vp').count() == 0 and pg.locator('.gscene').count() == 1, 'Classic garden shows the old garden')
+    pg.click('.land-back'); pg.wait_for_timeout(500)
+    check(pg.locator('.land-vp').count() == 1, 'Map brings the land back')
+    check(not errs, 'no page errors (%s)' % errs[:2])
+    ctx.close()
+    # off the sandbox: the garden is unchanged
+    ctx = context(False); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(URL + '#/home'); pg.wait_for_selector('.tabbar .tab'); seed(pg)
+    pg.goto(URL + '#/insights'); pg.wait_for_timeout(600)
+    check(pg.locator('.land-vp').count() == 0 and pg.locator('.gscene').count() == 1, 'off the sandbox My garden is the classic garden')
+    check(not pg.evaluate("document.body.classList.contains('sandbox')"), 'and there is no sandbox label')
+    check(not errs, 'no page errors off the sandbox (%s)' % errs[:2])
+    b.close()
+print('%d passed, %d failed' % (ok, bad))
+sys.exit(1 if bad else 0)
