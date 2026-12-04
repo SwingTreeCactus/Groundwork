@@ -326,7 +326,8 @@
       if (sc.H * z < hh) ty = (hh - sc.H * z) / 2; else ty = Math.min(0, Math.max(hh - sc.H * z, ty));
     }
     function centreOn(px, py, zz) { z = zz; tx = vp.clientWidth / 2 - px * z; ty = (TOPY + vp.clientHeight - BOTY) / 2 - py * z; clamp(); apply(); }
-    const TOPY = 120, BOTY = 110; // the chips above, the buttons below
+    const TOPY = 70, BOTY = 96; // the chips above, the buttons below
+    const ZMAX = 0.95; // close enough to read faces and names; any closer and the plants get too big
     const ZMIN = () => Math.min(0.9, Math.max(0.15, Math.min(vp.clientWidth / sc.W, vp.clientHeight / sc.H)));
     function frameCells(test, zmax) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -335,9 +336,9 @@
       centreOn((x0 + x1) / 2, (y0 + y1) / 2 - 50, zz);
     }
     const glide = (fn) => { world.classList.add('glide'); fn(); setTimeout(() => world.classList.remove('glide'), 700); };
-    const all = () => frameCells(() => true, 1);
+    const all = () => frameCells(() => true, ZMAX);
     // districts: a chip frames one
-    const chips = placed.length > 1 ? h('nav', { class: 'land-chips', 'aria-label': 'Districts' }, placed.map((q, di) => h('button', { type: 'button', class: 'land-chip', onclick: () => glide(() => frameCells((v) => v.di === di, 1.1)) }, q.d.name))) : null;
+    const chips = placed.length > 1 ? h('nav', { class: 'land-chips', 'aria-label': 'Districts' }, placed.map((q, di) => h('button', { type: 'button', class: 'land-chip', onclick: () => glide(() => frameCells((v) => v.di === di, ZMAX)) }, q.d.name))) : null;
     const home = h('button', { class: 'land-home', type: 'button', 'aria-label': 'See your whole garden', onclick: () => glide(all) }, icon('home', 20));
     vp.append(...[chips, home, classicBtn].filter(Boolean));
     const ptrs = new Map();
@@ -356,7 +357,7 @@
       if (ptrs.size >= 2 && start.d) {
         const [a, b] = Array.from(ptrs.values());
         const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top];
-        const nz = Math.max(ZMIN(), Math.min(1.8, start.z * d / start.d));
+        const nz = Math.max(ZMIN(), Math.min(ZMAX, start.z * d / start.d));
         const wx = (start.m[0] - r.left - start.tx) / start.z, wy = (start.m[1] - r.top - start.ty) / start.z;
         z = nz; tx = m[0] - wx * z; ty = m[1] - wy * z; moved = true;
       } else {
@@ -383,13 +384,14 @@
       e.preventDefault();
       const r = vp.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
       const wx = (mx - tx) / z, wy = (my - ty) / z;
-      z = Math.max(ZMIN(), Math.min(1.8, z * Math.exp(-e.deltaY * 0.0015)));
+      z = Math.max(ZMIN(), Math.min(ZMAX, z * Math.exp(-e.deltaY * 0.0015)));
       tx = mx - wx * z; ty = my - wy * z; clamp(); apply();
     }, { passive: false });
     requestAnimationFrame(() => { if (camMemo) { z = camMemo.z; tx = camMemo.tx; ty = camMemo.ty; clamp(); apply(); } else all(); });
     const onResize = () => { clamp(); apply(); };
     root.addEventListener('resize', onResize);
-    return Object.assign(base, { el: vp, destroy: () => root.removeEventListener('resize', onResize) });
+    document.body.classList.add('landview');
+    return Object.assign(base, { el: vp, destroy: () => { root.removeEventListener('resize', onResize); document.body.classList.remove('landview'); } });
   }
 
   // On the sandbox, My garden opens on this land unless you chose the classic garden.
