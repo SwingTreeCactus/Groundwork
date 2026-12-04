@@ -70,19 +70,28 @@
     try { const c = JSON.parse(root.localStorage.getItem(LS) || 'null'); if (c && c.box.join() === box.join() && Date.now() - c.at < MONTH) return c.data; } catch (e) { /* ignore */ }
     return null;
   }
-  async function loadMap(box) {
+  const SERVERS = [OVERPASS, 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+  // polys: the land's rings as [[lat, lng], ...]; only what lies inside them is asked for (a whole box can be too big)
+  async function loadMap(box, polys) {
     const hit = cached(box);
     if (hit) return hit;
     if (root.__RV_LAND_MAP) return root.__RV_LAND_MAP; // tests
-    const bb = box.join(',');
-    const q = '[out:json][timeout:25];(' +
-      'way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street|primary_link|secondary_link|tertiary_link)$"](' + bb + ');' +
-      'way["leisure"~"^(park|playground|pitch)$"](' + bb + ');' +
-      'way["natural"="water"](' + bb + ');way["waterway"~"^(river|canal|stream)$"](' + bb + ');' +
-      ');out geom;';
-    const r = await fetch(OVERPASS, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
-    if (!r.ok) throw new Error('Streets unavailable');
-    const j = await r.json();
+    const parts = [];
+    polys.forEach((ring) => {
+      const pf = '(poly:"' + ring.map((p) => p[0].toFixed(5) + ' ' + p[1].toFixed(5)).join(' ') + '")';
+      parts.push('way["highway"~"^(primary|secondary|tertiary|residential|unclassified|living_street|primary_link|secondary_link|tertiary_link)$"]' + pf + ';',
+        'way["leisure"~"^(park|playground|pitch)$"]' + pf + ';', 'way["natural"="water"]' + pf + ';', 'way["waterway"~"^(river|canal|stream)$"]' + pf + ';');
+    });
+    const q = '[out:json][timeout:90];(' + parts.join('') + ');out geom;';
+    let j = null, why = '';
+    for (const url of SERVERS) {
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
+        if (r.ok) { j = await r.json(); break; }
+        why = 'server ' + r.status;
+      } catch (e) { why = root.navigator && root.navigator.onLine === false ? 'offline' : 'no answer'; }
+    }
+    if (!j) { const e = new Error('Streets unavailable'); e.why = why; throw e; }
     // keep only what the drawing needs
     const data = (j.elements || []).filter((e) => e.type === 'way' && e.geometry).map((e) => {
       const t = e.tags || {};
@@ -172,14 +181,15 @@
     for (let y = b.y0; y < b.y1; y += STEP) {
       for (let x = b.x0; x < b.x1; x += STEP) {
         const mx = x + (rand() - 0.5) * STEP * 0.8, my = y + (rand() - 0.5) * STEP * 0.8, roll = rand(), v = rand();
-        if (roll > 0.2 || !inLand(L.regions, mx, my)) continue;
+        if (roll > 0.085 || !inLand(L.regions, mx, my)) continue;
         if (waters.some((r) => inRing(mx, my, r))) continue;
-        if (L.plants.some((p) => Math.hypot(p.m[0] - mx, p.m[1] - my) < 24)) continue;
+        if (L.plants.some((p) => Math.hypot(p.m[0] - mx, p.m[1] - my) < 34)) continue;
         let near = false;
         for (const s of segs) { if (Math.abs(s[0] - mx) > 60 && Math.abs(s[2] - mx) > 60) continue; if (segDist(mx, my, s[0], s[1], s[2], s[3]) < 11) { near = true; break; } }
         if (near) continue;
         const [px, py] = at(mx, my);
-        decor.push([py, roll < 0.13 ? treeSvg(px, py, 0.95 + v * 0.45, v) : bushSvg(px, py, 1.1 + v * 0.3, v < 0.5 ? '#F0A3B0' : v < 0.8 ? '#F2CB3C' : null)]);
+        if (decor.length > 900) continue;
+        decor.push([py, roll < 0.05 ? treeSvg(px, py, 0.95 + v * 0.45, v) : bushSvg(px, py, 1.1 + v * 0.3, v < 0.5 ? '#F0A3B0' : v < 0.8 ? '#F2CB3C' : null)]);
       }
     }
     // a stone pad for each plant (the plant itself is drawn above, so it can be tapped)
@@ -207,7 +217,7 @@
     const live = ST.items().filter((i) => i.att.state !== 'closed').map((it) => ({ it, st: G.forItem(it, S.settings, now) })).filter((x) => x.st.form);
     const placed = live.map((x) => ({ x, p: GEO.pointOf(x.it.rv) })).filter((y) => y.p);
     const classicBtn = h('button', { class: 'land-classic', type: 'button', onclick: () => { setOff(true); root.dispatchEvent(new HashChangeEvent('hashchange')); } }, 'Classic garden');
-    const base = { title: 'My garden', immersive: G.skyOf(now), noRerender: true };
+    const base = { title: 'My garden', noRerender: true };
     const shapes = RV.areas ? (S.settings.areaShapes || []).filter((s) => s && s.area && Array.isArray(s.pts) && s.pts.length >= 3) : [];
     const L0 = regionsOf(shapes, placed.map((y) => ({ id: y.x.it.rv.id, lat: y.p.lat, lng: y.p.lng, area: y.x.it.rv.neighborhood || '' })));
     if (!L0) {
@@ -233,18 +243,22 @@
     function fitAll() {
       const xs = plants.map((p) => sc.at(p.m[0], p.m[1])[0]), ys = plants.map((p) => sc.at(p.m[0], p.m[1])[1]);
       if (!xs.length) { centreOn(sc.W / 2, sc.H / 2, 1); return; }
-      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      const zz = Math.max(0.45, Math.min(1.1, (vp.clientWidth - 80) / Math.max(1, x1 - x0), (vp.clientHeight - 260) / Math.max(1, y1 - y0)));
-      centreOn((x0 + x1) / 2, (y0 + y1) / 2, zz);
+      frameOn(plants, 1.1);
     }
     // a fresh open: close in on the area with the most plants (the home button shows everything)
+    function frameOn(ps, zmax, zmin) {
+      const xy = ps.map((p) => sc.at(p.m[0], p.m[1]));
+      const x0 = Math.min(...xy.map((c) => c[0])), x1 = Math.max(...xy.map((c) => c[0])), y0 = Math.min(...xy.map((c) => c[1])), y1 = Math.max(...xy.map((c) => c[1]));
+      const zz = Math.max(zmin || 0.35, Math.min(zmax, (vp.clientWidth - 90) / Math.max(1, x1 - x0), (vp.clientHeight - 300) / Math.max(1, y1 - y0)));
+      centreOn((x0 + x1) / 2, (y0 + y1) / 2 - 30, zz);
+    }
+    // a fresh open: the plants of the area with the most of them, framed (the home button shows everyone)
     function openOnBusiest() {
-      let best = null, bn = -1;
-      L.regions.forEach((r) => { const n = plants.filter((p) => inRing(p.m[0], p.m[1], r.ring)).length; if (n > bn) { bn = n; best = r; } });
-      const rs = best && best.name ? L.regions.filter((r) => r.name === best.name) : best ? [best] : L.regions;
-      const bb = bboxOf(rs.map((r) => r.ring));
-      const c = sc.at((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2);
-      centreOn(c[0], c[1], 1.15);
+      if (!plants.length) { centreOn(sc.W / 2, sc.H / 2, 1); return; }
+      const by = {};
+      plants.forEach((p) => { const k = p.x.it.rv.neighborhood || ''; (by[k] = by[k] || []).push(p); });
+      const best = Object.keys(by).sort((a, b) => by[b].length - by[a].length)[0];
+      frameOn(by[best], 1.2, 0.9);
     }
     // the plants, upright, above the land; their name stakes
     const firstN = {};
@@ -281,10 +295,12 @@
     const names = Array.from(new Set(L.regions.map((r) => r.name).filter(Boolean))).sort((a, b) => a.localeCompare(b));
     const chips = h('nav', { class: 'land-chips', 'aria-label': 'Areas' },
       names.map((n) => h('button', { type: 'button', class: 'land-chip', onclick: () => {
-        const rs = L.regions.filter((r) => r.name === n);
-        const bb = bboxOf(rs.map((r) => r.ring));
-        const c = sc ? sc.at((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2) : null;
-        if (c) { world.classList.add('glide'); centreOn(c[0], c[1], Math.max(z, 0.9)); setTimeout(() => world.classList.remove('glide'), 700); }
+        if (!sc) return;
+        world.classList.add('glide');
+        const ps = plants.filter((p) => (p.x.it.rv.neighborhood || '') === n);
+        if (ps.length) frameOn(ps, 1.2, 0.9);
+        else { const bb = bboxOf(L.regions.filter((r) => r.name === n).map((r) => r.ring)); const c = sc.at((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2); centreOn(c[0], c[1], 0.8); }
+        setTimeout(() => world.classList.remove('glide'), 700);
       } }, n)));
     const home = h('button', { class: 'land-home', type: 'button', 'aria-label': 'Show all of your garden', onclick: () => { world.classList.add('glide'); fitAll(); setTimeout(() => world.classList.remove('glide'), 700); } }, icon('home', 20));
     vp.append(chips, home, classicBtn);
@@ -343,8 +359,9 @@
       draw(first);
       if (!first) {
         msg.textContent = 'Laying the paths…'; msg.hidden = false;
-        loadMap(box).then((d) => { msg.hidden = true; if (vp.isConnected) draw(d); })
-          .catch(() => { msg.textContent = 'Streets need a connection. Showing your garden without them.'; setTimeout(() => { msg.hidden = true; }, 4000); });
+        const polys = L.regions.map((r) => r.ring.map((p) => [L.f.lat0 - p[1] / L.f.ky, L.f.lng0 + p[0] / L.f.kx]));
+        loadMap(box, polys).then((d) => { msg.hidden = true; if (vp.isConnected) draw(d); })
+          .catch((e) => { msg.textContent = 'Streets didn’t load' + (e && e.why ? ' (' + e.why + ')' : '') + '. Try again later.'; setTimeout(() => { msg.hidden = true; }, 6000); });
       }
     });
     const onResize = () => { clamp(); apply(); };
