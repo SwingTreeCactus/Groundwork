@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL + '#/home'); pg.wait_for_selector('.tabbar .tab')
-    check([t.split('\n')[0].strip() for t in pg.locator('.tab').all_inner_texts()] == ['Today', 'Contacts', 'My garden', 'Calendar'], 'four tabs, Calendar last')
+    check([t.split('\n')[0].strip() for t in pg.locator('.tab').all_inner_texts()] == ['Today', 'Interested', 'My garden', 'Calendar'], 'four tabs, Calendar last')
     # people, visits on a few days, a study, a follow-up
     ids = pg.evaluate("""() => { const U = RV.util, d = (n, h) => { const x = U.addDays(U.startOfDay(new Date()), n); x.setHours(h || 10); return x.toISOString(); };
       const a = RV.store.addRv({ name: 'Maria Lopez', stage: 'initial', createdAt: d(-40), imported: true });

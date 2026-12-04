@@ -78,7 +78,7 @@ with sync_playwright() as p:
     pg.route('https://tiles.openfreemap.org/**', lambda r: r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body=style))
     pg.route('https://nominatim.openstreetmap.org/**', lambda r: r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'}, body='[]'))
     pg.goto(base+'#/rvs'); pg.wait_for_selector('.vswitch')
-    check(pg.locator('.topbar h1').inner_text().strip()=='Contacts', 'the list is titled Contacts')
+    check(pg.locator('.topbar h1').inner_text().strip()=='Interested', 'the list is titled Interested')
     check(pg.locator('.vswitch button').all_inner_texts()==['Map','Areas','List'] and pg.locator('.vswitch button.on').inner_text()=='Map', 'Contacts opens on the map, with Areas and List')
     check(pg.locator('.atile').count()==0, 'no Tiles view')
     pg.click('.vswitch button:has-text("Areas")'); pg.wait_for_selector('.acard'); shot('rvs')
@@ -182,6 +182,13 @@ with sync_playwright() as p:
     pg.click('.o-guide', force=True); pg.click('.sheet .ctile.ms'); pg.wait_for_selector('.exgrid'); pg.wait_for_timeout(200); shot('exhibit-sheet'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     pg.wait_for_timeout(2000) # let the day's first visitor sighting save (one re-render)
     check(pg.locator('.gscene .gp').count() >= 10 and pg.locator('.gscene .gsign').count() >= 3, 'garden scene: plants in beds with area signs')
+    # v2.63.1: a name stake under every plant, first name only (a last initial when two share one)
+    stk = pg.evaluate("""() => { const ps = [...document.querySelectorAll('.gscene .gbed .gp')], ns = [...document.querySelectorAll('.gscene .gbed .gname')];
+      const full = ps.map(p => (p.getAttribute('aria-label') || '').split(',')[0]);
+      const first = full.map(n => n.split(' ')[0]); const cnt = {}; first.forEach(f => cnt[f.toLowerCase()] = (cnt[f.toLowerCase()] || 0) + 1);
+      const want = full.map((n, i) => { const w = n.split(' '); return cnt[w[0].toLowerCase()] > 1 && w[1] ? w[0] + ' ' + w[1][0] + '.' : w[0]; }).sort();
+      return { n: ns.length, p: ps.length, ok: JSON.stringify(ns.map(e => e.textContent).sort()) === JSON.stringify(want), hidden: ns.every(e => e.getAttribute('aria-hidden') === 'true' && getComputedStyle(e).pointerEvents === 'none') }; }""")
+    check(stk['n'] == stk['p'] and stk['ok'] and stk['hidden'], 'garden: a name stake under every plant (%d of %d), first names' % (stk['n'], stk['p']))
     for t in ['morning', 'day', 'dusk', 'night']:
         pg.evaluate("t => document.querySelector('.gscene').setAttribute('data-t', t)", t)
         pg.locator('.gscene').screenshot(path=f'{OUT}/b-scene-{t}.png')

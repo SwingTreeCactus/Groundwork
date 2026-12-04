@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
-  RV.VERSION = '2.63.0';
+  RV.VERSION = '2.63.1';
   const { h, icon } = RV.dom;
   const U = RV.util, L = RV.logic, ST = RV.store, UI = RV.ui;
   const S = ST.S;
@@ -79,7 +79,7 @@
     let fresh = 0;
     if (gOn) { try { fresh = RV.garden.unseenHere(S.settings.visitorsHere).length; } catch (e) { fresh = 0; } }
     // v2.53: a fourth tab, Calendar (service time, the report, scheduled visits)
-    const tabs = [['home', '#/home', 'home', 'Today'], ['rvs', '#/rvs', 'users', 'Contacts'], ['insights', '#/insights', gOn ? 'sprout' : 'chart', gOn ? 'My garden' : 'Insights'], ['calendar', '#/calendar', 'calendar', 'Calendar']];
+    const tabs = [['home', '#/home', 'home', 'Today'], ['rvs', '#/rvs', 'users', 'Interested'], ['insights', '#/insights', gOn ? 'sprout' : 'chart', gOn ? 'My garden' : 'Insights'], ['calendar', '#/calendar', 'calendar', 'Calendar']];
     const cur = activeTab();
     tabbar.firstChild.replaceChildren(...tabs.map(([id, href, ic, label]) =>
       h('button', { class: 'tab', type: 'button', 'aria-current': id === cur ? 'page' : null, onclick: () => { if (location.hash !== href) location.hash = href; else window.scrollTo(0, 0); } },

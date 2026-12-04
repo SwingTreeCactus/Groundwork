@@ -261,6 +261,11 @@
       return el;
     };
     let seed = 0, flies = 0, birds = 0, hums = 0, rabbits = 0, bi = 0;
+    // v2.63.1: a name stake under each plant; first name, plus a last initial where two share one
+    const firstOf = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+    const firstN = {};
+    plots.forEach((p) => p.plants.forEach((x) => { const f = firstOf(x.it.rv.name).toLowerCase(); firstN[f] = (firstN[f] || 0) + 1; }));
+    const stakeName = (n) => { const w = String(n || '').trim().split(/\s+/); const f = w[0] || ''; return firstN[f.toLowerCase()] > 1 && w[1] ? f + ' ' + w[1][0] + '.' : f; };
     const ROW = 58; // depth between rows of a bed (v2.36: bigger plants)
     const beds = plots.map((p) => {
       // fit the bed to the screen: up to 4 plants a row, a little closer together on narrow phones
@@ -283,6 +288,8 @@
         el.addEventListener('click', () => pick(el, x));
         el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(el, x); } });
         bed.appendChild(el);
+        const nm = stakeName(x.it.rv.name);
+        if (nm) bed.appendChild(h('span', { class: 'gname', 'aria-hidden': 'true', style: { left: (left + 52) + 'px', top: (top + 129) + 'px', zIndex: '30' } }, nm));
         if (x.st.care === G.CARE.LUSH && flies < 6) bed.appendChild(svgEl(FLY, 'gfly', 'left:' + (left + 72) + 'px;top:' + (top + 24) + 'px;animation-delay:' + (-flies++ * 1.7) + 's'));
         if (x.st.form === 5 && x.st.care >= G.CARE.HEALTHY && birds < 2) { birds++; bed.appendChild(svgEl(BIRD, 'gbird', 'left:' + (left + 26) + 'px;top:' + (top + 12) + 'px')); }
         // a hummingbird, now and then, by a flowering shrub that is doing well

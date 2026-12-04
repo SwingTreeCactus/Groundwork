@@ -915,7 +915,7 @@
         chipsBox),
       metaEl, listBox);
     refresh();
-    return { title: 'Contacts', el, fab: true, update: refresh, destroy: dropMap };
+    return { title: 'Interested', el, fab: true, update: refresh, destroy: dropMap };
   }
 
   // ---------- RV detail ----------
