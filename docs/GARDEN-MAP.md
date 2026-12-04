@@ -20,7 +20,7 @@ Mark's idea: make My garden explorable and tied to the real territory, since the
 ## Agreed (Mark, 2026-12-03/04)
 - **One connected land, not islands.** Areas are regions of the same ground, joined by the real streets, so over time you uncover the whole territory. Undiscovered land is under fog; the fog is the world's edge.
 - The map grows as you go, never locked: no "N more to unlock", no percentages, nothing gated.
-- Drawing an area boundary clears the fog over it right away, bare: meadow, wildflowers, its sign, streets in pencil. Not barren-looking, never a to-do.
+- ~~Drawing an area boundary clears the fog over it.~~ Replaced (Mark, 2026-12-04): **only contacts uncover land**; a drawn area with nobody in it stays in fog.
 - The first contact there plants it; trees fill in as more arrive; worked streets turn from pencil to stone.
 - First day: a small home patch with the garden objects (can, bunting, field guide, signpost) and one empty pot with a seed; tapping it opens New contact. A New area sign opens the area editor. Fog all around.
 - A first contact with no drawn area grows at home until its area is drawn, then moves to it.
@@ -39,11 +39,15 @@ Mark's idea: make My garden explorable and tied to the real territory, since the
 ## Sandbox
 Set up 2026-12-04: branch `Sandbox`, Cloudflare Worker `groundworksandbox` at https://groundworksandbox.swingtreecactus.workers.dev (see the handover). Never connect Drive there with the real Google account.
 
-## Stage 1, built on Sandbox (2026-12-04)
+## Not a real map (Mark, 2026-12-04, after trying real streets on his phone)
+The real-street version (stone paths from OpenFreeMap) worked but wasn't practical: plants far too small, no way to see everything, too much detail; the Interested map already covers the practical map. So the garden is a little world, not a map:
+- **A lot per contact**, about a block in size, with the plant filling it; the gaps between lots are the stone paths. No real streets, parks or water.
+- **Districts:** by the contact's Area; else by the drawn shape they stand in; else with whoever lives within about 800 m, named after their most common street ("Pershing Ave"); contacts with no area and no spot go to "Home". Works the same with no areas drawn (many people never draw any).
+- Inside a district people keep their rough order (north rows first, west to east). Districts sit in their real directions from the biggest one and touch (lawn rings may share a row); a stone path joins any that don't touch, so it is one land. Only contacts uncover land; everything else is fog.
+- Opens zoomed out on everything; pinch in; district chips frame one district; the home button frames all. Wooden district signs ride above the plants.
+
+## Built on Sandbox (2026-12-04)
 - js/land.js, shown in My garden on the sandbox only (`RV.config.sandbox`); "Classic garden" switches back (localStorage `rvapp.landOff`), and a Map button on the classic garden returns. Off the sandbox nothing changes.
-- Land: each area shape (settings.areaShapes) is a raised lawn with a soil edge; contacts outside every shape get a round 75 m clearing. Everything else is fog (a blurred mask), with a few wisps.
-- Streets, parks and water from OpenStreetMap through Overpass (`overpass-api.de`), fetched once for the land's box and kept on the phone for 30 days (localStorage `rvapp.landMap`); drawn as stone paths (an iso-laid flagstone pattern) with a grassy step, clipped to the land. Without a connection the land draws without streets.
-- Plants: every live contact with a plant and a map point, at its spot, upright on a stone pad with its name stake (first name, last initial when shared). Tap: a card with Open and Directions (the zoom-in card is stage 3). Trees and bushes are seeded, away from streets, water and plants.
-- Fixed three-quarter view (north up and to the right); drag to pan, pinch or wheel to zoom (0.35 to 2.6); opens on the area with the most plants; area chips glide to an area; the home button shows everything; the view is kept for the session.
-- Privacy note for the main release: the land's bounding box goes to Overpass (OpenStreetMap), like addresses already go to Nominatim; the privacy page should say so.
-- Tests: `node tests/land.test.js` (5), `python3 -I tests/land_ui.py [shots dir]` (16).
+- No map data: works offline. Fixed three-quarter view (grid east runs down-right, north up-right), drag to pan, pinch or wheel to zoom (down to the whole land, up to 1.8); the view is kept for the session. Tap a plant: a card with Open and Directions (the zoom-in card is stage 3).
+- Tests: `node tests/land.test.js` (5), `python3 -I tests/land_ui.py [shots dir]` (18, including a run with no areas).
+- Commits: b787334 (real-street version), ce254d8, f357267 (streets from vector tiles), then the little-world rewrite.

@@ -1,27 +1,56 @@
-// The garden map's geometry (js/land.js): the flat frame, the three-quarter view, and the uncovered land.
+// The garden as a little world (js/land.js): grouping into districts, lots, placement and the land.
 const assert = require('assert');
 global.RV = {};
 const L = require('../js/land.js');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('  ok  ' + name); };
-t('metres from the origin: east is +x, south is +y', () => {
-  const f = L.frame(37.97, -121.3);
-  const e = L.toM(f, 37.97, -121.299), s = L.toM(f, 37.969, -121.3);
-  assert(e[0] > 80 && e[0] < 95 && Math.abs(e[1]) < 1e-6);
-  assert(s[1] > 105 && s[1] < 115 && Math.abs(s[0]) < 1e-6);
+const P = (id, area, m, street) => ({ id, area, m, street: street || '' });
+t('street names drop the number and the direction', () => {
+  assert.strictEqual(L.streetName('1418 N Oak St, Stockton, CA'), 'Oak St');
+  assert.strictEqual(L.streetName('22B West Pershing Ave'), 'Pershing Ave');
+  assert.strictEqual(L.streetName(''), '');
 });
-t('north points up and to the right; the view is half as tall as wide', () => {
-  const n0 = L.isoOf(0, -100); assert(n0[0] > 0 && n0[1] < 0);
-  const a = L.isoOf(100, 0), b = L.isoOf(0, 100); assert(Math.abs(a[1] - b[1]) < 1e-9 && Math.abs(a[0] + b[0]) < 1e-9);
-  assert(Math.abs(Math.abs(a[0]) - 2 * Math.abs(a[1])) < 1e-9);
+t('districts: by area; without one, by who lives near; nowhere at all: Home', () => {
+  const ds = L.districtsOf([
+    P('a', 'Oak Park', [0, 0]), P('b', 'oak park', [50, 0]), P('c', '', [3000, 0], 'Elm St'), P('d', '', [3200, 100], 'Elm St'),
+    P('e', '', [3100, 50], 'Ash Ave'), P('f', '', [-4000, 0], 'Pine Rd'), P('g', '', null, ''),
+  ]);
+  const by = Object.fromEntries(ds.map((d) => [d.name, d.ps.map((p) => p.id).sort().join('')]));
+  assert.strictEqual(by['Oak Park'], 'ab');
+  assert.strictEqual(by['Elm St'], 'cde', 'neighbours grouped and named after their most common street');
+  assert.strictEqual(by['Pine Rd'], 'f');
+  assert.strictEqual(by['Home'], 'g');
+  assert.strictEqual(ds[0].ps.length, 3, 'biggest first');
 });
-t('areas with shapes are land; contacts outside every shape get a clearing; inside ones do not', () => {
-  const shapes = [{ area: 'Oak Park', pts: [[-121.301, 37.969], [-121.299, 37.969], [-121.299, 37.971], [-121.301, 37.971]] }];
-  const r = L.regionsOf(shapes, [{ lat: 37.97, lng: -121.3, area: 'Oak Park' }, { lat: 37.98, lng: -121.3, area: '' }]);
-  assert.strictEqual(r.regions.length, 2);
-  assert(r.regions[0].shaped && r.regions[0].name === 'Oak Park');
-  assert(!r.regions[1].shaped && r.regions[1].ring.length === 20);
-  const c = L.toM(r.f, 37.98, -121.3); assert(L.inRing(c[0], c[1], r.regions[1].ring));
+t('no areas at all still makes districts', () => {
+  const ds = L.districtsOf([P('a', '', [0, 0], 'Oak St'), P('b', '', [100, 0], 'Oak St'), P('c', '', [5000, 0], 'Main St')]);
+  assert.deepStrictEqual(ds.map((d) => d.name), ['Oak St', 'Main St']);
 });
-t('nothing placed: no land', () => { assert.strictEqual(L.regionsOf([], []), null); });
-t('the seeded random numbers repeat', () => { const a = L.rng('x'), b = L.rng('x'); for (let i = 0; i < 5; i++) assert.strictEqual(a(), b()); });
+t('lots keep the rough order: north rows first, west to east in a row', () => {
+  const d = { ps: [P('s', '', [0, 300]), P('n2', '', [200, 0]), P('n1', '', [0, 10]), P('s2', '', [-50, 310])] };
+  d.ps.sort((a, b) => a.m[1] - b.m[1]);
+  const lots = L.lotsOf(d);
+  const at = (id) => lots.cells.find((c) => c.p.id === id);
+  assert(at('n1').gy <= at('s').gy && at('n1').gx < at('n2').gx);
+});
+t('district lots never overlap, sit in their real direction, and the land is one piece', () => {
+  const ds = L.districtsOf([
+    ...Array.from({ length: 9 }, (_, i) => P('o' + i, 'Oak Park', [i * 20, 0])),
+    ...Array.from({ length: 4 }, (_, i) => P('e' + i, 'East', [3000 + i * 20, 0])),
+    ...Array.from({ length: 3 }, (_, i) => P('n' + i, 'North', [0, -3000 - i * 20])),
+  ]);
+  const pl = L.place(ds);
+  for (let i = 0; i < pl.length; i++) for (let j = i + 1; j < pl.length; j++) {
+    const a = pl[i], b = pl[j]; // the lots (inside the lawn ring) never overlap; rings may share a row
+    assert(!(a.x + 1 < b.x + b.w - 1 && b.x + 1 < a.x + a.w - 1 && a.y + 1 < b.y + b.h - 1 && b.y + 1 < a.y + a.h - 1), 'lots overlap');
+  }
+  const mid = (q) => [q.x + q.w / 2, q.y + q.h / 2];
+  const o = mid(pl.find((q) => q.d.name === 'Oak Park')), e = mid(pl.find((q) => q.d.name === 'East')), nn = mid(pl.find((q) => q.d.name === 'North'));
+  assert(e[0] > o[0], 'East is east'); assert(nn[1] < o[1], 'North is north');
+  const cells = L.landOf(pl);
+  assert.strictEqual(Array.from(cells.values()).filter((v) => v.p).length, 16, 'a lot for everyone');
+  // connected
+  const keys = new Set(cells.keys()), seen = new Set(), st = [keys.values().next().value];
+  while (st.length) { const k = st.pop(); if (seen.has(k)) continue; seen.add(k); const [x, y] = k.split(',').map(Number); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const q = (x + dx) + ',' + (y + dy); if (keys.has(q)) st.push(q); }); }
+  assert.strictEqual(seen.size, keys.size, 'one connected land');
+});
 console.log(n + ' passed');

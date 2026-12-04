@@ -1,7 +1,7 @@
-"""The garden as a map (sandbox, stage 1, js/land.js): on the sandbox My garden opens on the land; areas with shapes
-and clearings around contacts outside them; streets from (stubbed) OpenStreetMap as stone paths; a plant per placed
-contact with a name stake; tapping one shows its card; area chips and the home button move the view; Classic garden
-switches back and Map returns. Off the sandbox nothing changes.
+"""The garden as a little world (sandbox, js/land.js): on the sandbox My garden opens on the land; a lot and a plant
+with a name stake for every contact; districts by area, or by who lives near when there are no areas; tapping a plant
+shows its card; district chips and the home button move the view; Classic garden switches back and Map returns.
+Off the sandbox nothing changes.
 Run: python3 tests/land_ui.py [shots dir]"""
 import http.server, socketserver, threading, functools, sys, os, json
 from playwright.sync_api import sync_playwright
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     b = p.chromium.launch()
     def context(sandbox):
         ctx = b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True)
-        ctx.add_init_script("window.__RV_STATS = ''; window.__RV_SURPRISE = 0; window.__RV_STARTER = 'off'; window.RV_NO_SW = true; window.__RV_LAND_MAP = %s; %s" % (json.dumps(MAP), 'window.__RV_SANDBOX = 1;' if sandbox else ''))
+        ctx.add_init_script("window.__RV_STATS = ''; window.__RV_SURPRISE = 0; window.__RV_STARTER = 'off'; window.RV_NO_SW = true; %s" % ('window.__RV_SANDBOX = 1;' if sandbox else ''))
         ctx.route('https://tiles.openfreemap.org/**', lambda r: r.fulfill(status=200, content_type='application/json', body='{"version":8,"sources":{},"layers":[]}'))
         ctx.route('https://nominatim.openstreetmap.org/**', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
         ctx.route('https://overpass-api.de/**', lambda r: r.fulfill(status=500, body=''))
@@ -72,11 +72,12 @@ with sync_playwright() as p:
     check(pg.evaluate("document.body.classList.contains('sandbox')"), 'the sandbox label is on')
     ids = seed(pg)
     pg.goto(URL + '#/insights'); pg.wait_for_selector('.land-vp svg'); pg.wait_for_timeout(500)
-    want = pg.evaluate("RV.store.items().filter((i) => i.att.state !== 'closed' && RV.garden.forItem(i, RV.store.S.settings, new Date()).form && RV.geo.pointOf(i.rv)).length")
-    check(want == 8 and pg.locator('.land-plant').count() == want, 'a plant for every placed contact with a plant (%d of %d)' % (pg.locator('.land-plant').count(), want))
+    want = pg.evaluate("RV.store.items().filter((i) => i.att.state !== 'closed' && RV.garden.forItem(i, RV.store.S.settings, new Date()).form).length")
+    check(want == 8 and pg.locator('.land-plant').count() == want, 'a plant for every contact with a plant (%d of %d)' % (pg.locator('.land-plant').count(), want))
     check(pg.locator('.land-stake').count() == want, 'each with a name stake')
-    check(pg.locator('.land-vp svg polyline').count() > 20, 'streets drawn as paths')
-    check(pg.locator('.land-chip').count() == 2, 'area chips for Oak Park and Lakeview (%s)' % pg.locator('.land-chip').all_inner_texts())
+    want = pg.evaluate("RV.store.items().filter((i) => i.att.state !== 'closed' && RV.garden.forItem(i, RV.store.S.settings, new Date()).form).length")
+    chips = pg.locator('.land-chip').all_inner_texts()
+    check(set(chips) >= {'Oak Park', 'Lakeview'} and len(chips) == 3, 'district chips: the two areas and one named after a street (%s)' % chips)
     shot(pg, 'l1-land')
     # tap a plant: its card
     name = pg.evaluate("(() => { const v = Array.from(document.querySelectorAll('.land-plant')).find((e) => { const r = e.getBoundingClientRect(); return r.left > 10 && r.right < 380 && r.top > 120 && r.bottom < 700; }); return v ? v.getAttribute('aria-label').split(',')[0] : ''; })()")
@@ -106,6 +107,17 @@ with sync_playwright() as p:
     pg.click('.land-back'); pg.wait_for_timeout(500)
     check(pg.locator('.land-vp').count() == 1, 'Map brings the land back')
     check(not errs, 'no page errors (%s)' % errs[:2])
+    ctx.close()
+    # no areas anywhere: districts by who lives near, named after their street
+    ctx = context(True); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(URL + '#/home'); pg.wait_for_selector('.tabbar .tab'); seed(pg)
+    pg.evaluate("RV.store.saveSettings((s) => { s.areaShapes = []; }); RV.store.S.rvs.forEach((r) => { r.neighborhood = ''; r.address = (r.name.length % 2 ? '12 Pine St' : '40 Elm Ave') + ', Stockton'; RV.store.persistRv(r); }); RV.store.flush();")
+    pg.goto(URL + '#/insights'); pg.wait_for_selector('.land-vp svg'); pg.wait_for_timeout(500)
+    check(pg.locator('.land-plant').count() == 8, 'with no areas every contact still has a lot (%d)' % pg.locator('.land-plant').count())
+    signs = pg.evaluate("Array.from(document.querySelectorAll('.land-sign')).map((t) => t.textContent)")
+    check(signs and all(t.split(' ')[0] in ('Pine', 'Elm') for t in signs), 'districts named after their street (%s)' % signs)
+    shot(pg, 'l5-noareas')
+    check(not errs, 'no page errors without areas (%s)' % errs[:2])
     ctx.close()
     # off the sandbox: the garden is unchanged
     ctx = context(False); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))

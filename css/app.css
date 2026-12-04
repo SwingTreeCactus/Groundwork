@@ -2639,7 +2639,7 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
   border-radius: 0 0 7px 7px; pointer-events: none; }
 
 /* Sandbox, stage 1: the garden as a map (js/land.js). The land fills the screen under the see-through title bar. */
-.land-vp { position: fixed; inset: 0; overflow: hidden; touch-action: none; background: #E3ECE8; z-index: 1; user-select: none; -webkit-user-select: none; }
+.land-vp { position: fixed; inset: 0; overflow: hidden; touch-action: none; background: #EAF0ED; z-index: 1; user-select: none; -webkit-user-select: none; }
 .land-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .land-world.glide { transition: transform .6s cubic-bezier(.3,.7,.3,1); }
 .land-world > svg { display: block; }
@@ -2658,3 +2658,6 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
 .land-card .gct span { font-size: .8rem; color: #5E574E; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .land-msg { position: absolute; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 112px); margin: 0 auto; width: fit-content; max-width: calc(100% - 32px); background: #1F1D1A; color: #FFFDF9; font-size: .8rem; padding: 7px 12px; border-radius: 14px; z-index: 3; text-align: center; }
 .land-empty { padding: 90px 8px 40px; text-align: center; }
+.land-sign { position: absolute; transform: translate(-50%, -100%); margin-top: -26px; z-index: 5; pointer-events: none; white-space: nowrap;
+  background: #BC7746; border: 1.5px solid #925631; color: #FFF7EA; border-radius: 3px; padding: 3px 9px; font: 700 12px/1.2 'Space Grotesk', system-ui, sans-serif; box-shadow: 0 2px 0 #925631; }
+.land-sign::after { content: ''; position: absolute; left: 50%; top: 100%; width: 4px; height: 26px; margin-left: -2px; background: #925631; }
