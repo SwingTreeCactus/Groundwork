@@ -239,3 +239,11 @@ Mark (2026-12-04/05): bring the sandbox's frosted status card over to the main a
 - **Map** (js/gmap.js): a tapped pin brings up the same card, with Directions beside Not home (Record a visit gets its own row), and the map eases to zoom 16.5 (`PICKZ`) with the plant centred in the part of the map the card leaves open. Closing returns the padding.
 - Tests: screens 69 (the frosted card and its parts; zoomed to 1.3 with the plant mid-way above the card; closing zooms out; the card sits on the tab bar), smoke 383 (a tapped pin: glass card, zoom 16.5). VERSION 2.65.0, cache rvapp-v137.
 
+## 90. v2.65.1 A smaller card, a truly centred plant, and back out on close (built 2026-12-05)
+
+Mark (2026-12-05, from his phone): the card took too much of the screen, the tapped plant didn't sit in the middle of the garden left open above it, and a tap off the card should zoom back out.
+- **Smaller card**: about a quarter of the screen (was nearly half): tighter padding and gaps, a smaller name, the growth bar and "N more conversations" on one line, smaller labels, Discuss next time on one line, 44 px buttons.
+- **Centred**: the zoom now aims at the plant itself (its foot plus a little, so sprouts and trees both read centred), not the middle of its tall box; across, it always centres (a plant at the garden's edge shows a strip of lawn beyond it); down, when the page can't scroll far enough, the garden moves up instead, as far as needed.
+- **Back out**: closing the card by its handle, a tap elsewhere in the garden or a tap off it anywhere (the top bar too) zooms back out and glides the page back to where it was before the tap. A scroll that closes it leaves the page where the hand took it.
+- Tests: screens 71 (card under a third of the screen; a tap on the top bar closes and returns to where you were). VERSION 2.65.1, cache rvapp-v138.
+

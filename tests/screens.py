@@ -219,13 +219,21 @@ with sync_playwright() as p:
     check(cb[0] > 0 and cb[1] <= cb[2] + 1, 'the plant card sits on the tab bar, on screen (%s)' % cb)
     # v2.65: the glass status card, and the garden zoomed in on the plant, mid-way between the top and the card
     zc = pg.evaluate("""() => { const c = document.querySelector('.gcard'), e = document.querySelector('.gscene .gp.sel').getBoundingClientRect(), bf = getComputedStyle(c).backdropFilter || getComputedStyle(c).webkitBackdropFilter || '';
-      return { glass: c.classList.contains('scard') && /blur/.test(bf) && parseFloat(getComputedStyle(c).backgroundColor.split(',')[3]) < 0.6, y: e.top + e.height * 0.45, mid: (64 + c.getBoundingClientRect().top) / 2,
+      return { glass: c.classList.contains('scard') && /blur/.test(bf) && parseFloat(getComputedStyle(c).backgroundColor.split(',')[3]) < 0.6, y: e.bottom - e.height * 0.14 - 46, mid: (64 + c.getBoundingClientRect().top) / 2,
         zoom: document.querySelector('.gscene').classList.contains('gzoomed') && /matrix\(1\.3/.test(getComputedStyle(document.querySelector('.gscene .gground')).transform),
         parts: ['Open', 'Last visit', 'Next visit', 'Not Home'].every(t => c.textContent.includes(t)) }; }""")
     check(zc['glass'] and zc['parts'], 'v2.65: tapping a plant shows the frosted status card (name, Open, last and next visit, Not home, Record a visit)')
     check(zc['zoom'] and abs(zc['y'] - zc['mid']) < 30, 'v2.65: the garden glides in to 1.3 on the plant, mid-way above the card (%.0f vs %.0f)' % (zc['y'], zc['mid']))
+    ch = pg.evaluate("document.querySelector('.gcard').offsetHeight / innerHeight")
+    check(ch < 0.3, 'v2.65.1: the card takes under a third of the screen (%.0f%%)' % (ch * 100))
     pg.locator('.gcard .gx').click(); pg.wait_for_timeout(700)
     check(pg.locator('.gcard').is_hidden() and not pg.evaluate("document.querySelector('.gscene').classList.contains('gzoomed')"), 'v2.65: closing the card zooms the garden back out')
+    # v2.65.1: back to where you were before the tap; and a tap on the top bar closes it too
+    pg.evaluate("() => { const p = document.querySelectorAll('.gscene .gp')[4]; p.scrollIntoView({ block: 'end' }); window.__sy0 = scrollY; p.click(); }"); pg.wait_for_timeout(900)
+    moved = pg.evaluate("scrollY") != pg.evaluate("window.__sy0")
+    pg.locator('.topbar').first.click(position={'x': 150, 'y': 20}, force=True); pg.wait_for_timeout(900)
+    back = pg.evaluate("[scrollY, window.__sy0]")
+    check(moved and pg.locator('.gcard').is_hidden() and abs(back[0] - back[1]) < 2 and not pg.evaluate("document.querySelector('.gscene').classList.contains('gzoomed')"), 'v2.65.1: a tap off the card (the top bar) closes it and zooms back out to where you were (%s)' % back)
     check(pg.evaluate("getComputedStyle(document.querySelector('.gscene .gp .pot')).display") == 'none', 'scene plants are planted in the ground: no pot or face')
     over = pg.evaluate("() => { const s = document.querySelector('.gscene').getBoundingClientRect(); return [...document.querySelectorAll('.gscene .gbed')].map(b => b.getBoundingClientRect()).filter(r => r.right > s.right + 0.5 || r.left < s.left - 0.5).length; }")
     check(over == 0, 'every bed fits inside the scene at 390 px')

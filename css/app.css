@@ -2651,30 +2651,31 @@ button.household .hhlbl, div.household .hhlbl { display: flex; align-items: cent
 @media (prefers-reduced-motion: reduce) { .gmov:not(.lifted), .gmov.lifted { transition: none; } }
 /* v2.65: a contact's status card (garden and map), brought over from the sandbox: frosted glass the garden or map
    shows through, sliding up above the tab bar. Dark ink with a tight light edge so the words stay crisp on glass. */
-.gcard.scard { left: 0; right: 0; max-width: 640px; margin: 0 auto; border-radius: 22px 22px 0 0; padding: 4px 18px 14px; display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+.gcard.scard { left: 0; right: 0; max-width: 640px; margin: 0 auto; border-radius: 20px 20px 0 0; padding: 0 16px 10px; display: flex; flex-direction: column; align-items: stretch; gap: 8px;
   color: #17150F; background: rgba(255, 253, 249, .42); -webkit-backdrop-filter: blur(5px) saturate(1.2); backdrop-filter: blur(5px) saturate(1.2);
   border-top: 1px solid rgba(255, 255, 255, .6); box-shadow: 0 -4px 20px rgba(60, 45, 30, .12);
   transform: translateY(calc(100% + 90px)); transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
 .gcard.scard.up { transform: none; }
-.gcard.scard .scgrab { align-self: center; width: 64px; height: 22px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 0; cursor: pointer; }
-.gcard.scard .scgrab i { width: 38px; height: 5px; border-radius: 3px; background: rgba(60, 50, 38, .3); }
+.gcard.scard .scgrab { align-self: center; width: 72px; height: 18px; margin-bottom: -4px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 0; cursor: pointer; }
+.gcard.scard .scgrab i { width: 36px; height: 4px; border-radius: 3px; background: rgba(60, 50, 38, .3); }
 .gcard.scard .sch { display: flex; align-items: flex-start; gap: 10px; }
 .gcard.scard .scn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.gcard.scard .scn b { font: 700 1.25rem/1.2 'Space Grotesk', system-ui, sans-serif; color: #17150F; }
-.gcard.scard .scn span { font-size: .88rem; color: #36312A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gcard.scard .sco { display: flex; align-items: center; gap: 2px; min-height: 44px; padding-left: 8px; font-weight: 600; font-size: .95rem; color: #17150F; text-decoration: none; }
-.gcard.scard .scg { display: flex; flex-direction: column; gap: 5px; margin-top: -4px; }
-.gcard.scard .scg .gprog { height: 6px; border-radius: 3px; background: rgba(120, 100, 70, .18); overflow: hidden; }
+.gcard.scard .scn b { font: 700 1.1rem/1.2 'Space Grotesk', system-ui, sans-serif; color: #17150F; }
+.gcard.scard .scn span { font-size: .8rem; color: #36312A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcard.scard .sco { display: flex; align-items: center; gap: 2px; min-height: 40px; padding-left: 8px; font-weight: 600; font-size: .9rem; color: #17150F; text-decoration: none; }
+.gcard.scard .scg { display: flex; align-items: center; gap: 10px; margin-top: -4px; }
+.gcard.scard .scg .gprog { flex: 1; }
+.gcard.scard .scg .gprog { height: 5px; border-radius: 3px; background: rgba(120, 100, 70, .18); overflow: hidden; }
 .gcard.scard .scg .gprog i { display: block; height: 100%; background: #4E8B55; border-radius: 3px; }
-.gcard.scard .scg span { font-size: .82rem; color: #36312A; }
+.gcard.scard .scg span { flex: none; font-size: .76rem; color: #36312A; }
 .gcard.scard .scfs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.gcard.scard .scf span, .gcard.scard .scd span { display: block; font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #3F392F; }
-.gcard.scard .scf b { font-weight: 500; font-size: .98rem; color: #17150F; }
-.gcard.scard .scd { background: rgba(255, 253, 249, .55); border-radius: 12px; padding: 9px 12px; }
-.gcard.scard .scd p { margin: 2px 0 0; font-size: .94rem; color: #17150F; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gcard.scard .scf span, .gcard.scard .scd span { display: block; font-size: .62rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #3F392F; }
+.gcard.scard .scf b { font-weight: 500; font-size: .9rem; color: #17150F; }
+.gcard.scard .scd { background: rgba(255, 253, 249, .55); border-radius: 10px; padding: 6px 10px; }
+.gcard.scard .scd p { margin: 1px 0 0; font-size: .86rem; color: #17150F; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .gcard.scard .scn b, .gcard.scard .scn span, .gcard.scard .sco, .gcard.scard .scf b, .gcard.scard .scf span, .gcard.scard .scg span, .gcard.scard .scd span, .gcard.scard .scd p { text-shadow: 0 0 1px rgba(255, 253, 249, .9), 0 0 5px rgba(255, 253, 249, .55); }
 .gcard.scard .scb { display: flex; flex-wrap: wrap; gap: 8px; }
-.gcard.scard .scb .btn { height: 48px; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.gcard.scard .scb .btn { height: 44px; min-height: 44px; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .gcard.scard .scb .btn:not(.primary) { background: rgba(255, 253, 249, .7); color: #17150F; border: 1px solid rgba(60, 45, 30, .18); }
 .gcard.scard .scb .btn.primary { flex-grow: 1.6; }
 .gcard.scard .scb.three .btn.primary { flex-basis: 100%; }

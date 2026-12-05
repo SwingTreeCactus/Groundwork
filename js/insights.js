@@ -223,7 +223,7 @@
     const left = (st.need || 0) - (st.have || 0);
     const grow = st.need && st.next && left > 0 ? h('div', { class: 'scg' },
       h('div', { class: 'gprog', role: 'img', 'aria-label': 'Growth toward the next stage: ' + st.have + ' of ' + st.need }, h('i', { style: { width: Math.round(100 * Math.min(1, st.have / st.need)) + '%' } })),
-      h('span', null, left + ' more ' + (st.kind === 'study' || study ? (left === 1 ? 'study' : 'studies') : (left === 1 ? 'conversation' : 'conversations')) + ' to grow')) : null;
+      h('span', null, left + ' more ' + (st.kind === 'study' || study ? (left === 1 ? 'study' : 'studies') : (left === 1 ? 'conversation' : 'conversations')))) : null;
     return [
       h('button', { class: 'gx scgrab', type: 'button', 'aria-label': 'Close', onclick: () => onClose && onClose() }, h('i')),
       h('div', { class: 'sch' },
@@ -257,7 +257,9 @@
     const t = G.skyOf(now);
     const card = h('div', { class: 'gcard', hidden: true });
     let selEl = null;
-    const unpick = () => { if (selEl) selEl.classList.remove('sel'); selEl = null; card.hidden = true; card.className = 'gcard'; unzoom(); };
+    // how: 'scroll' when a scroll closed it (the page stays where the hand took it); otherwise the garden zooms
+    // back out to where it was before the plant was tapped
+    const unpick = (how) => { if (selEl) selEl.classList.remove('sel'); selEl = null; card.hidden = true; card.className = 'gcard'; unzoom(how !== 'scroll'); };
     const closeBtn = () => h('button', { class: 'gx', type: 'button', 'aria-label': 'Close', onclick: unpick }, icon('x', 18));
     const pick = (el, x) => {
       if (selEl) selEl.classList.remove('sel');
@@ -265,22 +267,23 @@
       selEl = el; el.classList.add('sel'); P.water(el);
       // v2.65: the glass status card slides up, and the garden glides in on the plant: the same closeness every
       // time, the plant in the middle of the space above the card
-      showStatus(card, x, now, null, unpick);
+      showStatus(card, x, now, null, () => unpick());
       zoomTo(el);
     };
     // v2.65: zoom the garden in on a plant (each layer of the scene scaled about the plant, and moved so it sits
     // mid-screen across), then scroll so it sits mid-way between the top of the screen and the card
     const ZOOM = 1.3;
-    let zoomed = false, scrolling = 0, cur = null;
+    let zoomed = false, scrolling = 0, cur = null, back = null;
     const layers = () => Array.from(scene.children).filter((c) => c !== card);
     function zoomTo(el) {
       const sr = scene.getBoundingClientRect(), pr = el.getBoundingClientRect();
-      let ox = pr.left + pr.width / 2 - sr.left, oy = pr.top + pr.height * 0.45 - sr.top;
+      // aim at the plant's foot plus a little: sprouts sit low in their box, trees reach far above it
+      let ox = pr.left + pr.width / 2 - sr.left, oy = pr.bottom - pr.height * 0.14 - 46 - sr.top;
       // already zoomed in on another plant: where this one stands in the garden unzoomed
       if (zoomed && cur) { ox = cur.ox + (ox - cur.ox - cur.dx) / ZOOM; oy = cur.oy + (oy - cur.oy + cur.dy) / ZOOM; }
       const W = sr.width, H = sr.height;
-      // across: centred, but never so far that the garden's edge shows
-      const dx = Math.max(W - ox - (W - ox) * ZOOM, Math.min(ox * ZOOM - ox, W / 2 - ox));
+      // across: centred (at the garden's edge a strip of lawn shows beyond it, which reads as more garden)
+      const dx = W / 2 - ox;
       // where the plant should end up on screen: mid-way between the top bar and the card
       // (the card's resting top, not where it is mid-slide)
       const top = 64, bottom = root.innerHeight - (parseFloat(card.style.bottom) || 0) - card.offsetHeight;
@@ -289,7 +292,9 @@
       const maxY = Math.max(0, document.documentElement.scrollHeight - root.innerHeight);
       const goal = Math.max(0, Math.min(maxY, root.scrollY + now0 - want));
       // what the page can't scroll, the garden moves instead (as far as its edges allow)
-      const dy = Math.max(oy * (1 - ZOOM), Math.min((H - oy) * (ZOOM - 1), (root.scrollY + now0 - want) - goal));
+      // (down only as far as the sky still covers the top; up as far as needed, the lawn carrying on below)
+      const dy = Math.max(oy * (1 - ZOOM), (root.scrollY + now0 - want) - goal);
+      if (!zoomed) back = root.scrollY; // where to go back to
       scene.classList.add('gzoomed'); zoomed = true; cur = { ox, oy, dx, dy };
       layers().forEach((c) => {
         const r = c.getBoundingClientRect();
@@ -298,9 +303,11 @@
       });
       glideScroll(goal);
     }
-    function unzoom() {
+    function unzoom(goBack) {
       if (!zoomed) return;
       zoomed = false; cur = null;
+      if (goBack && back != null) glideScroll(back);
+      back = null;
       layers().forEach((c) => { c.style.transform = ''; });
       setTimeout(() => { if (!zoomed) { scene.classList.remove('gzoomed'); layers().forEach((c) => { c.style.transformOrigin = ''; }); } }, 650);
     }
@@ -338,7 +345,7 @@
         e.stopPropagation();
         if (selEl === el) return unpick();
         if (selEl) selEl.classList.remove('sel');
-        selEl = el; card.className = 'gcard'; card.style.bottom = ''; unzoom();
+        selEl = el; card.className = 'gcard'; card.style.bottom = ''; unzoom(true);
         card.replaceChildren(h('div', { class: 'gct' }, h('span', { class: 'gvk' }, COATN[kind] ? 'Rare coat' : VINFO[k].mood), h('b', null, name + (where ? ' in ' + where : '')), h('span', null, VINFO[k].why)),
           h('a', { class: 'btn sm', href: '#/insights/visitors/' + kind }, 'See'), closeBtn());
         card.hidden = false; y0 = root.scrollY;
@@ -466,12 +473,21 @@
     // v2.24: the card closes on a tap anywhere else in the garden, or when the page scrolls
     scene.addEventListener('click', (e) => { if (!card.hidden && !e.target.closest('.gp, .gvis, .gcard')) unpick(); });
     let y0 = null;
+    // v2.65.1: a tap anywhere off the card closes it and zooms back out (the top bar too, not only the garden)
+    const offCard = (e) => {
+      if (!scene.isConnected) { document.removeEventListener('click', offCard, true); return; }
+      if (card.hidden || !card.classList.contains('scard')) return;
+      if (e.target.closest('.gcard, .gp, .gvis, .tabbar, .sheet, .sheet-wrap')) return;
+      if (scene.contains(e.target)) return; // the garden's own handler does it
+      unpick();
+    };
+    document.addEventListener('click', offCard, true);
     const onScroll = () => {
       if (!scene.isConnected) { root.removeEventListener('scroll', onScroll); return; }
       if (card.hidden) { y0 = null; return; }
       if (scrolling) return;
       if (y0 == null) y0 = root.scrollY;
-      else if (Math.abs(root.scrollY - y0) > 40) { y0 = null; unpick(); }
+      else if (Math.abs(root.scrollY - y0) > 40) { y0 = null; unpick('scroll'); }
     };
     root.addEventListener('scroll', onScroll, { passive: true });
     arrange(scene);
