@@ -2635,9 +2635,13 @@ button.household .hhlbl, div.household .hhlbl { display: flex; align-items: cent
 /* v2.64: earned objects can be moved around the garden (press and hold, carry, let go) */
 .gmov { position: relative; cursor: grab; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .gmov:not(.lifted) { transition: translate .2s ease-out; }
-.gmov.lifted { z-index: 40; scale: 1.08; cursor: grabbing; filter: drop-shadow(0 10px 8px rgba(31, 29, 26, .22)); transition: scale .15s ease-out; }
-.gsquare.gplaced { position: absolute; inset: 0; display: block; margin: 0; padding: 0; pointer-events: none; z-index: 5; }
-.gground.arranging > .gsquare.gplaced { z-index: 9; }
+.gscene .gmov.lifted { z-index: 40 !important; scale: 1.08; cursor: grabbing; filter: drop-shadow(0 10px 8px rgba(31, 29, 26, .22)); transition: scale .15s ease-out; }
+/* v2.64.1: the placed objects' layer is among the beds (no z-index or filter of its own, so each object is ordered
+   with the plants: in front of the ones behind it, behind the ones in front); js aligns it to the grass */
+.gsquare.gplaced { position: absolute; left: -10px; top: -14px; width: calc(100% + 20px); height: 0; display: block; margin: 0; padding: 0; z-index: auto; }
+.gscene .gbeds > .gplaced { pointer-events: none; }
+.gscene .gplaced, .gscene[data-t="night"] .gsquare.gplaced { filter: none; }
+.gscene[data-t="night"] .gplaced .gmov { filter: brightness(.78); }
 /* placed objects stand behind the plants (the beds are above them), so the beds' rows let taps through to the grass */
 .gscene .gbeds > .gplot { pointer-events: none; } .gscene .gbeds > .gplot > * { pointer-events: auto; }
 .gsquare.gplaced .gmov { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; }

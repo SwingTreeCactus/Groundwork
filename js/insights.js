@@ -339,7 +339,7 @@
         vis.fox ? visEl('fox', 'right:12%;top:-50px') : null,
         vis.deer ? visEl('deer', 'left:10%;top:-58px') : null,
         vis.owl ? visEl('owl', 'left:44%;top:-62px') : null,
-        vis.geese ? visEl('geese', 'left:22%;top:-128px') : null, stonePath(), edgeShrubs(t), fireflies(t), gateObjects(opt), h('div', { class: 'gbeds' }, beds), exhibitSquare(pieces, footObjects(opt, earned || {}), spots), placedLayer(pieces, spots)),
+        vis.geese ? visEl('geese', 'left:22%;top:-128px') : null, stonePath(), edgeShrubs(t), fireflies(t), gateObjects(opt), h('div', { class: 'gbeds' }, placedLayer(pieces, spots), beds), exhibitSquare(pieces, footObjects(opt, earned || {}), spots)),
       card, seasonFall(season),
       // v2.25: a light rain over the beds when today's tending is all done (once a day)
       opt.rain ? h('div', { class: 'grain', 'aria-hidden': 'true' }, Array.from({ length: 28 }, (_, i) => h('i', { style: { left: ((i * 37) % 100) + '%', animationDelay: (-(i * 0.23) % 1.4).toFixed(2) + 's', animationDuration: (0.9 + (i % 5) * 0.12).toFixed(2) + 's' } }))) : null);
@@ -396,59 +396,85 @@
   function arrange(scene) {
     const ground = scene.querySelector('.gground');
     if (!ground) return;
-    const ROWY = 16, HOLD = 380;
+    const HOLD = 380;
     let st = null, ghost = null, raf = 0, eatClick = false;
     const sy = () => root.scrollY || 0;
-    // keep each placed object on the grass however the garden has grown since (a bed may now cover its spot);
-    // shown nearby, not saved, so it goes back to its own spot if there is room again
+    const layer = () => ground.querySelector('.gplaced');
+    // the placed objects' layer sits inside the beds' box but measures from the top-left of the grass
+    const align = () => {
+      const L = layer(), bx = ground.querySelector('.gbeds');
+      if (!L || !bx) return;
+      L.style.left = -bx.offsetLeft + 'px'; L.style.top = -bx.offsetTop + 'px'; L.style.width = ground.clientWidth + 'px';
+    };
+    // What a spot must keep clear, in px from the top-left of the grass. Plants, beds and lawn are all fair ground;
+    // only what would look wrong is out: standing on a bed's wooden front, on a sign or the gate objects, right on
+    // a plant's stem, half off the garden, or inside another object.
+    const scan = (skip) => {
+      const r = ground.getBoundingClientRect(), rel = (q) => ({ l: q.left - r.left, r: q.right - r.left, t: q.top - r.top, b: q.bottom - r.top, w: q.width, h: q.height });
+      const beds = Array.from(ground.querySelectorAll('.gbed')).map((el) => rel(el.getBoundingClientRect()));
+      const plants = Array.from(ground.querySelectorAll('.gbed > .gp')).map((el) => {
+        const q = rel(el.getBoundingClientRect());
+        return { x: (q.l + q.r) / 2, base: q.b - q.h * 0.14, top: q.t + q.h * 0.1, half: q.w * 0.3, z: +el.style.zIndex || 10 };
+      });
+      const solid = Array.from(ground.querySelectorAll('.gsign, .ggate .gobt')).map((el) => rel(el.getBoundingClientRect()));
+      const others = Array.from(ground.querySelectorAll('.gplaced .gmov')).filter((el) => el !== skip).map((el) => {
+        const q = rel(el.getBoundingClientRect()); return { x: (q.l + q.r) / 2, y: q.b, half: q.w / 2 };
+      });
+      return { r, beds, plants, solid, others, sq: (() => { const q = ground.querySelector('.gsquare:not(.gplaced)'); return q ? q.getBoundingClientRect().top - r.top - 6 : Infinity; })() };
+    };
+    const fits = (m, x, y, half, tall) => {
+      if (x - half < 2 || x + half > m.r.width - 2 || y < 40 || y > m.r.height - 4) return false;
+      for (const b of m.beds) if (x > b.l - 4 && x < b.r + 4 && y > b.b + 2 && y < b.b + 36) return false; // the wooden front
+      for (const z of m.solid) if (x + half > z.l && x - half < z.r && y > z.t && y - tall < z.b) return false;
+      for (const p of m.plants) if (Math.abs(x - p.x) < p.half * 0.5 + half * 0.5 && Math.abs(y - p.base) < 12) return false; // through a stem
+      for (const o of m.others) if (Math.abs(x - o.x) < (half + o.half) * 0.62 && Math.abs(y - o.y) < 22) return false;
+      return true;
+    };
+    // the nearest spot that fits, searched outward from where it was let go, a few px at a time
+    const near = (m, x0, y0, half, tall) => {
+      const STEP = 6;
+      for (let d = 0; d <= 30; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+        if (Math.max(Math.abs(dy), Math.abs(dx)) !== d) continue;
+        const x = x0 + dx * STEP, y = y0 + dy * STEP;
+        if (fits(m, x, y, half, tall)) return { x: Math.round(x), y: Math.round(y), fx: x / m.r.width };
+      }
+      return { none: true }; // nowhere free near here: it goes back where it was
+    };
+    // in front of the plants whose stems are behind it, behind the ones in front (plants stand at z 10 + their row)
+    const depth = (m, x, y, half, tall) => {
+      let behind = 8, front = Infinity;
+      for (const p of m.plants) {
+        if (Math.abs(x - p.x) > half + p.half * 1.6 || y - tall > p.base || y < p.top) continue;
+        if (p.base <= y) behind = Math.max(behind, p.z); else front = Math.min(front, p.z);
+      }
+      return Math.min(behind + 1, front); // a tie goes to the plant: the layer comes first among the beds
+    };
+    // on every draw: each placed object at its depth, and nudged to the nearest free grass if the garden
+    // has grown over its spot (shown there, not saved, so it goes back when there is room again)
     const settle = (n) => {
       if (!ground.isConnected || ground.offsetHeight < 60) { if (n < 20) setTimeout(() => settle(n + 1), 100); return; }
-      const r = ground.getBoundingClientRect(), sp = S.settings.gardenSpots || {};
+      align();
+      const sp = S.settings.gardenSpots || {};
       ground.querySelectorAll('.gplaced .gmov').forEach((el) => {
         const o = sp[el.dataset.k]; if (!o) return;
-        const w = near(r, Math.max(0, Math.min(SPOT_COLS - 1, o.c | 0)), Math.max(44, Math.min(r.height - 8, +o.y || 0)), el.dataset.k, el.offsetWidth / 2);
-        if (w.none || (w.c === o.c && w.y === o.y)) return;
-        el.style.left = ((w.c + 0.5) / SPOT_COLS * 100).toFixed(3) + '%'; el.style.top = w.y + 'px';
+        const m = scan(el), half = el.offsetWidth / 2, tall = el.offsetHeight;
+        let x = spotX(o) * m.r.width, y = Math.max(40, Math.min(m.r.height - 4, +o.y || 0));
+        if (!fits(m, x, y, half, tall)) { const w = near(m, x, y, half, tall); if (!w.none) { x = w.x; y = w.y; el.style.left = (x / m.r.width * 100).toFixed(3) + '%'; el.style.top = y + 'px'; } }
+        el.style.zIndex = String(depth(m, x, y, half, tall));
       });
     };
     setTimeout(() => settle(0), 0);
     // a held object owns the finger: no page scroll under it (registered up front, so phones treat it as blocking)
     const block = (e) => { if (st && st.lifted && e.cancelable) e.preventDefault(); };
     ground.addEventListener('touchmove', block, { passive: false });
-    const foot = () => { const sq = ground.querySelector('.gsquare:not(.gplaced)'); return sq ? sq.getBoundingClientRect().top - 6 : Infinity; };
-    // the spot under a viewport point, moved off any object already standing there
-    const spotAt = (x, y, k, half) => {
-      const r = ground.getBoundingClientRect();
-      const c0 = Math.max(0, Math.min(SPOT_COLS - 1, Math.floor((x - r.left) / r.width * SPOT_COLS)));
-      const y0 = Math.max(44, Math.min(r.height - 8, Math.round((y - r.top) / ROWY) * ROWY));
-      return near(r, c0, y0, k, half);
-    };
-    const near = (r, c0, y0, k, half) => {
-      half = Math.max(24, half || 28);
-      const others = Object.entries(S.settings.gardenSpots || {}).filter(([kk]) => kk !== k).map(([, v]) => v);
-      // on the grass: not on a bed's soil or its sign, and not on top of another object
-      // (an object stands about 56 px wide and tall above the spot it's on; plants, beds, signs and the gate are kept clear)
-      const box = (el, sx, st, sb) => { const q = el.getBoundingClientRect(); return { l: q.left - r.left + q.width * sx, r: q.right - r.left - q.width * sx, t: q.top - r.top + q.height * st, b: q.bottom - r.top - q.height * sb }; };
-      const zones = [].concat(
-        Array.from(ground.querySelectorAll('.gbed')).map((el) => { const z = box(el, 0, 0, 0); z.l -= 8; z.r += 8; z.t -= 6; z.b += 46; return z; }), // with its rim and wooden front
-        Array.from(ground.querySelectorAll('.gbed > .gp, .gbed > .gvis')).map((el) => box(el, 0.22, 0.12, 0)),
-        Array.from(ground.querySelectorAll('.gsign, .ggate .gobt')).map((el) => box(el, 0, 0, 0)));
-      const free = (c, yy) => {
-        const cx = (c + 0.5) / SPOT_COLS * r.width, l = cx - half, rr = cx + half, t = yy - 50, b = yy + 4;
-        if (l < 2 || rr > r.width - 2) return false; // all of it on the grass, not off the edge
-        return zones.every((z) => rr < z.l || l > z.r || b < z.t || t > z.b) && others.every((o) => Math.abs(o.c - c) >= 4 || Math.abs(o.y - yy) >= 40);
-      };
-      for (let d = 0; d <= 14; d++) for (let dy = -d; dy <= d; dy++) for (let dc = -d; dc <= d; dc++) {
-        if (Math.max(Math.abs(dy), Math.abs(dc)) !== d) continue;
-        const c = c0 + dc, yy = y0 + dy * ROWY;
-        if (c < 0 || c >= SPOT_COLS || yy < 44 || yy > r.height - 8) continue;
-        if (free(c, yy)) return { c, y: yy, left: r.left + (c + 0.5) / SPOT_COLS * r.width, top: r.top + yy };
-      }
-      return { none: true }; // nowhere free near here: it goes back where it was
-    };
     const where = (t) => {
-      const fx = t.base.left + t.base.width / 2 + (t.x - t.sx), fy = t.base.bottom + (t.y - t.sy);
-      return fy >= foot() ? { back: true } : spotAt(fx, fy, t.k, t.base.width / 2);
+      const m = t.m || (t.m = scan(t.el)); // measured once a carry (the page may scroll, so positions are taken fresh)
+      const r = ground.getBoundingClientRect();
+      const fx = t.base.left + t.base.width / 2 + (t.x - t.sx) - r.left, fy = t.base.bottom + (t.y - t.sy) - r.top;
+      if (fy >= m.sq) return { back: true };
+      const w = near(m, fx, Math.round(fy), t.half, t.tall);
+      if (!w.none) { w.left = r.left + w.x; w.top = r.top + w.y; }
+      return w;
     };
     const paint = () => {
       const dy = st.y - st.sy + (sy() - st.scroll0);
@@ -468,7 +494,7 @@
     };
     const lift = () => {
       st.lifted = true; clearTimeout(st.timer);
-      st.base = st.el.getBoundingClientRect(); st.scroll0 = sy();
+      st.base = st.el.getBoundingClientRect(); st.scroll0 = sy(); st.half = st.base.width / 2 / 1.0; st.tall = st.base.height;
       st.el.classList.add('lifted'); ground.classList.add('arranging');
       try { st.el.setPointerCapture(st.id); } catch (e) { /* the pointer may be gone */ }
       if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { /* not on this phone */ }
@@ -494,7 +520,7 @@
       if (!w.back) was.el.style.translate = (w.left - (was.base.left + was.base.width / 2)) + 'px ' + (w.top - was.base.bottom + (sy() - was.scroll0)) + 'px';
       setTimeout(() => ST.saveSettings((s) => {
         const g = Object.assign({}, s.gardenSpots || {});
-        if (w.back) delete g[was.k]; else g[was.k] = { c: w.c, y: w.y };
+        if (w.back) delete g[was.k]; else g[was.k] = { x: +w.fx.toFixed(4), y: w.y };
         s.gardenSpots = g;
       }), w.back ? 0 : 160);
     };
@@ -599,16 +625,18 @@
     if (!here.length && !(extra && extra.length)) return null;
     return h('div', { class: 'gsquare' }, here.map(movable), extra || null);
   }
-  // v2.64: the ones moved into the garden, each standing where it was dropped (column of 24 across, px down)
-  const SPOT_COLS = 24;
+  // v2.64: the ones moved into the garden, each standing where it was dropped. Saved as { x: fraction of the
+  // garden's width, y: px down from the top of the grass } (v2.64.0 saved a column of 24 as c).
+  const spotX = (sp) => (sp && sp.x != null ? +sp.x : ((sp && sp.c | 0) + 0.5) / 24);
   function placedLayer(pieces, spots) {
     const out = pieces.filter((x) => spots[x.k]);
     if (!out.length) return null;
+    // it lives among the beds (v2.64.1), so each object can stand in front of the plants behind it and behind the ones in front
     return h('div', { class: 'gsquare gplaced' }, out.map((x) => {
       const sp = spots[x.k], el = movable(x);
       el.classList.remove('arrive'); // its transform would undo the anchoring
-      el.style.left = ((Math.max(0, Math.min(SPOT_COLS - 1, sp.c | 0)) + 0.5) / SPOT_COLS * 100).toFixed(3) + '%';
-      el.style.top = Math.max(0, +sp.y || 0) + 'px'; el.dataset.y = String(Math.max(0, +sp.y || 0));
+      el.style.left = (Math.max(0, Math.min(1, spotX(sp))) * 100).toFixed(3) + '%';
+      el.style.top = Math.max(0, +sp.y || 0) + 'px';
       return el;
     }));
   }

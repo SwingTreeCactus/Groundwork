@@ -183,11 +183,15 @@ with sync_playwright() as p:
     bb = mv.bounding_box(); mx, my = bb['x']+bb['width']/2, bb['y']+bb['height']/2
     pg.mouse.move(mx, my); pg.mouse.down(); pg.mouse.move(mx, my-10, steps=2); pg.mouse.move(mx-40, my-260, steps=15); pg.wait_for_timeout(100)
     check(pg.locator('.gmov.lifted').count() == 1 and pg.locator('.gghost').count() == 1, 'v2.64: a dragged milestone lifts and shows where it will settle')
+    gh = pg.evaluate("() => { const g = document.querySelector('.gghost').getBoundingClientRect(), r = document.querySelector('.gground').getBoundingClientRect(); return [g.left + g.width/2 - r.left, g.top + g.height/2 - r.top, document.querySelector('.gmov.lifted').getBoundingClientRect().bottom - r.top]; }")
     pg.mouse.up(); pg.wait_for_timeout(700)
     sp = pg.evaluate("(RV.store.S.settings.gardenSpots || {})['f-area']")
-    check(sp is not None and pg.locator('.gplaced .gmov[data-k="f-area"]').count() == 1 and pg.locator('.gsquare:not(.gplaced) .gmov[data-k="f-area"]').count() == 0, 'v2.64: let go on the grass, it stands there (saved as %s)' % sp)
-    ov = pg.evaluate("""() => { const o = document.querySelector('.gplaced .gmov').getBoundingClientRect(); return [...document.querySelectorAll('.gscene .gbed')].some(b => { const r = b.getBoundingClientRect(); return o.right > r.left && o.left < r.right && o.bottom > r.top + 2 && o.top < r.bottom; }); }""")
-    check(not ov, 'v2.64: it settles on the grass, not on a bed')
+    check(sp is not None and pg.locator('.gplaced .gmov[data-k="f-area"]').count() == 1 and pg.locator('.gsquare:not(.gplaced) .gmov[data-k="f-area"]').count() == 0, 'v2.64: let go in the garden, it stands there (saved as %s)' % sp)
+    pb = pg.evaluate("() => { const o = document.querySelector('.gplaced .gmov').getBoundingClientRect(), r = document.querySelector('.gground').getBoundingClientRect(); return [o.left + o.width/2 - r.left, o.bottom - r.top]; }")
+    check(abs(pb[0] - gh[0]) < 3 and abs(pb[1] - gh[1]) < 3 and abs(pb[1] - gh[2]) < 40, 'v2.64.1: it settles where the oval showed, near where it was let go (beds and plants are fair ground)')
+    ov = pg.evaluate("""() => { const o = document.querySelector('.gplaced .gmov').getBoundingClientRect(); return [...document.querySelectorAll('.gscene .gsign')].some(b => { const r = b.getBoundingClientRect(); return o.right > r.left && o.left < r.right && o.bottom > r.top && o.top < r.bottom; }); }""")
+    z = pg.evaluate("+document.querySelector('.gplaced .gmov').style.zIndex")
+    check(not ov and z >= 8, 'v2.64.1: never over an area sign, and ordered among the plants (z %s)' % z)
     pg.reload(); pg.wait_for_selector('.gplaced .gmov'); pg.wait_for_timeout(200)
     mv = pg.locator('.gplaced .gmov[data-k="f-area"]'); mv.scroll_into_view_if_needed(); pg.wait_for_timeout(150)
     bb = mv.bounding_box(); mx, my = bb['x']+bb['width']/2, bb['y']+bb['height']/2

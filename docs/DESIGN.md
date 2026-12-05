@@ -223,3 +223,11 @@ Mark (2026-12-04): the objects you've earned just sit at the foot of the garden 
 - Not yet: a way to move objects without dragging (for switch or keyboard users).
 - Tests: screens 65 (a dragged milestone lifts and shows its spot; let go on the grass it stands there, off the beds, and stays after a reload; carried back it rejoins the others), others unchanged. VERSION 2.64.0, cache rvapp-v135.
 
+## 88. v2.64.1 Put them anywhere (built 2026-12-04)
+
+Mark (2026-12-04): the places objects can go were too limited; it should be as flexible as possible without breaking immersion. v2.64.0 kept objects off every bed, plant, the bed fronts and a wide margin around other objects, which in a full garden left little more than the top lawn and the foot.
+- **Fair ground now**: anywhere in the garden, including in a bed among the plants, behind a bed or in front of one. An object lands where it's let go (searched outward 6 px at a time, no grid) unless that would look wrong: standing on a bed's wooden front face, over an area sign or the watering can and signpost, right on a plant's stem, partly off the garden, or inside another object (objects may now stand close and overlap a little).
+- **Depth** (`depth`): the placed objects' layer moved inside `.gbeds` (no z-index or filter of its own; js aligns it to the grass), so each object takes a z between the plants: in front of every plant whose stem is behind it (higher up the screen), behind every plant in front of it (plants are z 10 + row). An object in a bed reads as standing among the plants; behind a bed, the plants overlap it; in front, it overlaps them. Name stakes (z 30) and visitors stay in front of everything. At night each object is dimmed like the foot.
+- **Saved** as `{ x: fraction of width, y: px }`; v2.64.0's `{ c, y }` still reads (column of 24). A spot the garden has since grown over (a stem now there) shows at the nearest spot that fits, unsaved.
+- Tests: screens 66 (it settles where the oval showed and near where it was let go; never over a sign; ordered among the plants), others unchanged. VERSION 2.64.1, cache rvapp-v136.
+
