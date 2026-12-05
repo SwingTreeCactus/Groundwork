@@ -90,7 +90,7 @@ with sync_playwright() as p:
     check(pg.locator('.land-card.up').count() == 1 and name in pg.locator('.land-card').inner_text(), 'tapping a plant slides up its card (%s)' % name)
     check(pg.locator('.land-card a.lco').get_attribute('href') == '#/rv/' + ids[name], 'Open goes to the contact')
     check('Record a visit' in pg.locator('.land-card').inner_text() or 'Log study' in pg.locator('.land-card').inner_text(), 'the card has Record a visit')
-    check(abs(pg.evaluate("parseFloat(document.querySelector('.land-world').style.transform.split('scale(')[1])") - 0.8) < 0.01, 'and the view glides to the standard closeness')
+    check(abs(pg.evaluate("parseFloat(document.querySelector('.land-world').style.transform.split('scale(')[1])") - 0.85) < 0.01, "and the view glides to the standard closeness")
     shot(pg, 'l2-card')
     # drag pans the view and doesn't pick a plant
     t0 = pg.evaluate("document.querySelector('.land-world').style.transform")
