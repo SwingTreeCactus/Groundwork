@@ -2727,3 +2727,9 @@ body.landview.sandbox::before { top: env(safe-area-inset-top, 0px); }
 @keyframes lff { 0%, 100% { transform: translate(0, 0); opacity: .2; } 30% { opacity: 1; } 50% { transform: translate(16px, -12px); opacity: .5; } 80% { transform: translate(-10px, -4px); opacity: 1; } }
 .land-sign { z-index: 8; }
 @media (prefers-reduced-motion: reduce) { .land-world .lsw, .land-world .lcloud, .land-world .lripple, .land-fly, .land-fly::before, .land-fly::after, .land-ff { animation: none; } }
+/* the status card is frosted glass: the garden shows through, softened, and the words stay crisp */
+.land-card { background: rgba(255, 253, 249, .62); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 -4px 20px rgba(60, 45, 30, .12); border-top: 1px solid rgba(255, 255, 255, .6); }
+.land-card .lcd { background: rgba(246, 241, 231, .6); }
+.land-card .lcg .gprog { background: rgba(120, 100, 70, .16); }
+.land-card .lcb .btn:not(.primary) { background: rgba(255, 253, 249, .55); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .land-card { background: rgba(255, 253, 249, .94); } }
