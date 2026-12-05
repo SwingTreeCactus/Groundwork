@@ -211,24 +211,111 @@
   }
   // a card shown in a sheet drops its own heading (the sheet has one)
   const bare = (el) => { if (el) { const t = el.querySelector('.ih, h2'); if (t) t.remove(); el.classList.add('osheet'); } return el; };
+  // v2.65: a contact's status card, brought over from the sandbox: frosted glass you see the garden (or the map)
+  // through. Name and stage, growth, last and next visit, what to discuss, Not home and Record a visit (or Log study).
+  // extra: more buttons beside Not home (the map adds Directions). Shared with the map as RV.statusCard.
+  function statusCard(x, now, extra, onClose) {
+    const NV = RV.next, F = RV.forms, it = x.it, rv = it.rv, st = x.st || {};
+    const study = L.isStudyStage(S.settings, rv.stage);
+    const lastV = (it.entries || []).filter((e) => !e.deletedAt && e.type === 'visit').map((e) => e.at).sort().pop();
+    const nv = NV && NV.of ? NV.of(rv, it.entries || [], now) : { state: 'none' };
+    const fact = (k, v) => h('div', { class: 'scf' }, h('span', null, k), h('b', null, v));
+    const left = (st.need || 0) - (st.have || 0);
+    const grow = st.need && st.next && left > 0 ? h('div', { class: 'scg' },
+      h('div', { class: 'gprog', role: 'img', 'aria-label': 'Growth toward the next stage: ' + st.have + ' of ' + st.need }, h('i', { style: { width: Math.round(100 * Math.min(1, st.have / st.need)) + '%' } })),
+      h('span', null, left + ' more ' + (st.kind === 'study' || study ? (left === 1 ? 'study' : 'studies') : (left === 1 ? 'conversation' : 'conversations')) + ' to grow')) : null;
+    return [
+      h('button', { class: 'gx scgrab', type: 'button', 'aria-label': 'Close', onclick: () => onClose && onClose() }, h('i')),
+      h('div', { class: 'sch' },
+        h('div', { class: 'scn' }, h('b', null, rv.name), h('span', null, [L.shownName(S.settings, rv.stage), String(rv.address || '').split(',')[0].trim()].filter(Boolean).join(' · '))),
+        h('a', { class: 'sco', href: '#/rv/' + rv.id }, 'Open', icon('right', 16))),
+      grow,
+      h('div', { class: 'scfs' },
+        fact('Last visit', lastV ? U.fmtDate(U.toDateStr(new Date(lastV)), now) : '—'),
+        fact('Next visit', nv.state === 'none' || !nv.date ? '—' : (nv.state === 'passed' ? 'Was ' : '') + NV.whenText(nv.date, nv.time, now))),
+      rv.whatsNext ? h('div', { class: 'scd' }, h('span', null, 'Discuss next time'), h('p', null, rv.whatsNext)) : null,
+      h('div', { class: 'scb' + (extra ? ' three' : '') },
+        h('button', { class: 'btn', type: 'button', onclick: () => UI.doNotHome(rv.id) }, UI.lbl('notHome')),
+        extra || null,
+        h('button', { class: 'btn primary', type: 'button', onclick: () => F.visitDialog(rv.id) }, study ? UI.lbl('logStudy') : UI.lbl('recordVisit'))),
+    ].filter(Boolean);
+  }
+  RV.statusCard = statusCard;
+  // show a card element as the glass status card: above the tab bar, sliding up
+  function showStatus(card, x, now, extra, onClose) {
+    card.className = 'gcard scard';
+    card.replaceChildren(...statusCard(x, now, extra, onClose));
+    const tb = document.querySelector('.tabbar');
+    card.style.bottom = (tb && !document.body.classList.contains('tabs-away') ? tb.offsetHeight : 0) + 'px';
+    card.hidden = false;
+    card.classList.remove('up'); void card.offsetHeight; card.classList.add('up');
+  }
+  RV.showStatus = showStatus;
+
   function gardenScene(plots, now, earned, opt) {
     opt = opt || {};
     const t = G.skyOf(now);
     const card = h('div', { class: 'gcard', hidden: true });
     let selEl = null;
-    const unpick = () => { if (selEl) selEl.classList.remove('sel'); selEl = null; card.hidden = true; };
+    const unpick = () => { if (selEl) selEl.classList.remove('sel'); selEl = null; card.hidden = true; card.className = 'gcard'; unzoom(); };
     const closeBtn = () => h('button', { class: 'gx', type: 'button', 'aria-label': 'Close', onclick: unpick }, icon('x', 18));
     const pick = (el, x) => {
       if (selEl) selEl.classList.remove('sel');
       if (selEl === el) { selEl = null; card.hidden = true; return; }
       selEl = el; el.classList.add('sel'); P.water(el);
-      const word = L.shownName(S.settings, x.it.rv.stage);
-      card.replaceChildren(
-        h('div', { class: 'gct' }, h('b', null, x.it.rv.name),
-          h('span', null, word)),
-        h('a', { class: 'btn primary sm', href: '#/rv/' + x.it.rv.id }, 'Open'), closeBtn());
-      card.hidden = false; y0 = root.scrollY; // a scroll closes the card, counted from where it opened
+      // v2.65: the glass status card slides up, and the garden glides in on the plant: the same closeness every
+      // time, the plant in the middle of the space above the card
+      showStatus(card, x, now, null, unpick);
+      zoomTo(el);
     };
+    // v2.65: zoom the garden in on a plant (each layer of the scene scaled about the plant, and moved so it sits
+    // mid-screen across), then scroll so it sits mid-way between the top of the screen and the card
+    const ZOOM = 1.3;
+    let zoomed = false, scrolling = 0, cur = null;
+    const layers = () => Array.from(scene.children).filter((c) => c !== card);
+    function zoomTo(el) {
+      const sr = scene.getBoundingClientRect(), pr = el.getBoundingClientRect();
+      let ox = pr.left + pr.width / 2 - sr.left, oy = pr.top + pr.height * 0.45 - sr.top;
+      // already zoomed in on another plant: where this one stands in the garden unzoomed
+      if (zoomed && cur) { ox = cur.ox + (ox - cur.ox - cur.dx) / ZOOM; oy = cur.oy + (oy - cur.oy + cur.dy) / ZOOM; }
+      const W = sr.width, H = sr.height;
+      // across: centred, but never so far that the garden's edge shows
+      const dx = Math.max(W - ox - (W - ox) * ZOOM, Math.min(ox * ZOOM - ox, W / 2 - ox));
+      // where the plant should end up on screen: mid-way between the top bar and the card
+      // (the card's resting top, not where it is mid-slide)
+      const top = 64, bottom = root.innerHeight - (parseFloat(card.style.bottom) || 0) - card.offsetHeight;
+      const want = (top + bottom) / 2;
+      const now0 = sr.top + oy; // the plant's middle on screen unzoomed (zoom keeps it in place)
+      const maxY = Math.max(0, document.documentElement.scrollHeight - root.innerHeight);
+      const goal = Math.max(0, Math.min(maxY, root.scrollY + now0 - want));
+      // what the page can't scroll, the garden moves instead (as far as its edges allow)
+      const dy = Math.max(oy * (1 - ZOOM), Math.min((H - oy) * (ZOOM - 1), (root.scrollY + now0 - want) - goal));
+      scene.classList.add('gzoomed'); zoomed = true; cur = { ox, oy, dx, dy };
+      layers().forEach((c) => {
+        const r = c.getBoundingClientRect();
+        c.style.transformOrigin = (ox - (r.left - sr.left)).toFixed(1) + 'px ' + (oy - (r.top - sr.top)).toFixed(1) + 'px';
+        c.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + (-dy).toFixed(1) + 'px) scale(' + ZOOM + ')';
+      });
+      glideScroll(goal);
+    }
+    function unzoom() {
+      if (!zoomed) return;
+      zoomed = false; cur = null;
+      layers().forEach((c) => { c.style.transform = ''; });
+      setTimeout(() => { if (!zoomed) { scene.classList.remove('gzoomed'); layers().forEach((c) => { c.style.transformOrigin = ''; }); } }, 650);
+    }
+    // the page scroll glides with the zoom; it doesn't count as a scroll that closes the card
+    function glideScroll(to) {
+      const from = root.scrollY, t0 = performance.now(), D = 600, id = ++scrolling;
+      const ease = (t) => 1 - Math.pow(1 - t, 3);
+      const step = (t) => {
+        if (id !== scrolling) return;
+        const k = Math.min(1, (t - t0) / D);
+        root.scrollTo(0, from + (to - from) * ease(k));
+        if (k < 1) root.requestAnimationFrame(step); else { y0 = root.scrollY; scrolling = 0; }
+      };
+      y0 = null; root.requestAnimationFrame(step);
+    }
     // v2.24 visitors: rolled once a day; they arrive the first time they are seen that day; tap to learn why they came
     // v2.27: the visitors staying in the garden (settings.visitorsHere); one that has not played its arrival waits,
     // hidden, until it scrolls into view, then arrives; only then does it count as seen (or once announced)
@@ -251,7 +338,7 @@
         e.stopPropagation();
         if (selEl === el) return unpick();
         if (selEl) selEl.classList.remove('sel');
-        selEl = el;
+        selEl = el; card.className = 'gcard'; card.style.bottom = ''; unzoom();
         card.replaceChildren(h('div', { class: 'gct' }, h('span', { class: 'gvk' }, COATN[kind] ? 'Rare coat' : VINFO[k].mood), h('b', null, name + (where ? ' in ' + where : '')), h('span', null, VINFO[k].why)),
           h('a', { class: 'btn sm', href: '#/insights/visitors/' + kind }, 'See'), closeBtn());
         card.hidden = false; y0 = root.scrollY;
@@ -382,6 +469,7 @@
     const onScroll = () => {
       if (!scene.isConnected) { root.removeEventListener('scroll', onScroll); return; }
       if (card.hidden) { y0 = null; return; }
+      if (scrolling) return;
       if (y0 == null) y0 = root.scrollY;
       else if (Math.abs(root.scrollY - y0) > 40) { y0 = null; unpick(); }
     };
@@ -526,7 +614,7 @@
     };
     ground.addEventListener('pointerdown', (e) => {
       const el = e.target.closest('.gmov');
-      if (!el || !ground.contains(el) || st || (e.button && e.button > 0)) return;
+      if (!el || !ground.contains(el) || st || (e.button && e.button > 0) || scene.classList.contains('gzoomed')) return;
       st = { el, k: el.dataset.k, id: e.pointerId, mouse: e.pointerType === 'mouse', sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, lifted: false };
       if (!st.mouse) st.timer = setTimeout(() => { if (st && !st.lifted) lift(); }, HOLD);
     });

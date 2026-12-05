@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
-  RV.VERSION = '2.64.1';
+  RV.VERSION = '2.65.0';
   const { h, icon } = RV.dom;
   const U = RV.util, L = RV.logic, ST = RV.store, UI = RV.ui;
   const S = ST.S;
@@ -203,7 +203,7 @@
   function tabsBack() { document.body.classList.remove('tabs-away'); lastY = root.scrollY; quietUntil = Date.now() + 400; }
   function tabsOnScroll() {
     const y = root.scrollY, dy = y - lastY;
-    if (Date.now() < quietUntil || document.querySelector('.sheet-wrap, .sheet')) { lastY = y; return; }
+    if (Date.now() < quietUntil || document.querySelector('.sheet-wrap, .sheet, .gcard.scard:not([hidden])')) { lastY = y; return; } // v2.65: the tabs stay while a status card is up
     if (Math.abs(dy) < 8) return;
     const roomy = document.documentElement.scrollHeight - root.innerHeight > 120; // short pages keep their tabs
     if (dy > 0 && y > 60 && roomy) document.body.classList.add('tabs-away');

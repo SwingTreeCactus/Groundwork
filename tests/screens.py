@@ -214,8 +214,18 @@ with sync_playwright() as p:
         pg.locator('.gscene').screenshot(path=f'{OUT}/b-scene-{t}.png')
     pg.locator('.gscene .gp').nth(2).click(); pg.wait_for_timeout(200); pg.locator('.gscene').screenshot(path=f'{OUT}/b-scene-sel.png')
     pg.locator('.gscene .gp').last.click(); pg.wait_for_timeout(200); shot('scene-card')
+    pg.wait_for_timeout(600)
     cb = pg.evaluate("() => { const c = document.querySelector('.gcard').getBoundingClientRect(), t = document.querySelector('.tabbar').getBoundingClientRect(); return [c.top, c.bottom, t.top, innerHeight]; }")
-    check(cb[0] > 0 and cb[1] <= cb[2] - 4, 'the plant card sits above the tab bar, on screen (%s)' % cb)
+    check(cb[0] > 0 and cb[1] <= cb[2] + 1, 'the plant card sits on the tab bar, on screen (%s)' % cb)
+    # v2.65: the glass status card, and the garden zoomed in on the plant, mid-way between the top and the card
+    zc = pg.evaluate("""() => { const c = document.querySelector('.gcard'), e = document.querySelector('.gscene .gp.sel').getBoundingClientRect(), bf = getComputedStyle(c).backdropFilter || getComputedStyle(c).webkitBackdropFilter || '';
+      return { glass: c.classList.contains('scard') && /blur/.test(bf) && parseFloat(getComputedStyle(c).backgroundColor.split(',')[3]) < 0.6, y: e.top + e.height * 0.45, mid: (64 + c.getBoundingClientRect().top) / 2,
+        zoom: document.querySelector('.gscene').classList.contains('gzoomed') && /matrix\(1\.3/.test(getComputedStyle(document.querySelector('.gscene .gground')).transform),
+        parts: ['Open', 'Last visit', 'Next visit', 'Not Home'].every(t => c.textContent.includes(t)) }; }""")
+    check(zc['glass'] and zc['parts'], 'v2.65: tapping a plant shows the frosted status card (name, Open, last and next visit, Not home, Record a visit)')
+    check(zc['zoom'] and abs(zc['y'] - zc['mid']) < 30, 'v2.65: the garden glides in to 1.3 on the plant, mid-way above the card (%.0f vs %.0f)' % (zc['y'], zc['mid']))
+    pg.locator('.gcard .gx').click(); pg.wait_for_timeout(700)
+    check(pg.locator('.gcard').is_hidden() and not pg.evaluate("document.querySelector('.gscene').classList.contains('gzoomed')"), 'v2.65: closing the card zooms the garden back out')
     check(pg.evaluate("getComputedStyle(document.querySelector('.gscene .gp .pot')).display") == 'none', 'scene plants are planted in the ground: no pot or face')
     over = pg.evaluate("() => { const s = document.querySelector('.gscene').getBoundingClientRect(); return [...document.querySelectorAll('.gscene .gbed')].map(b => b.getBoundingClientRect()).filter(r => r.right > s.right + 0.5 || r.left < s.left - 0.5).length; }")
     check(over == 0, 'every bed fits inside the scene at 390 px')

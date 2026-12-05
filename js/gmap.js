@@ -116,6 +116,7 @@
   // contact, say) goes back to lastView; a fresh start zooms in on you, or shows every pin when location is off.
   let lastView = null, lastHere = null;
   const HERE_FRESH = 2 * 60 * 1000;
+  const PICKZ = 16.5; // v2.65: the closeness a tapped plant glides to, the same every time (about street level)
 
   // The map view for Contacts. items: store items; returns {el, refresh, destroy}.
   function view(items) {
@@ -144,13 +145,19 @@
     function pick(x) {
       if (sel) sel.classList.remove('sel');
       const m = markers.get(x.it.rv.id); sel = m ? m.getElement() : null; if (sel) sel.classList.add('sel');
-      const word = L.shownName(S.settings, x.it.rv.stage);
-      card.replaceChildren(
-        h('div', { class: 'gct' }, h('b', null, x.it.rv.name), h('span', null, word)),
-        h('a', { class: 'btn sm', href: '#/rv/' + x.it.rv.id }, 'Open'),
-        h('button', { class: 'btn primary sm', type: 'button', onclick: () => UI.openNav(UI.navTarget(x.it.rv)) }, 'Directions'));
-      card.hidden = false;
+      // v2.65: the glass status card (as in the garden), and the map glides to the same closeness every time,
+      // the plant in the middle of the map the card leaves open
+      const dirs = h('button', { class: 'btn', type: 'button', onclick: () => UI.openNav(UI.navTarget(x.it.rv)) }, icon('navigation', 16), 'Directions');
+      if (RV.showStatus) RV.showStatus(card, x, new Date(), dirs, unpick);
+      else { card.replaceChildren(h('div', { class: 'gct' }, h('b', null, x.it.rv.name)), h('a', { class: 'btn sm', href: '#/rv/' + x.it.rv.id }, 'Open'), dirs); card.hidden = false; }
+      const pt = RV.geo.pointOf(x.it.rv);
+      if (map && pt) {
+        const br = box.getBoundingClientRect(), cr = card.getBoundingClientRect();
+        const covered = Math.max(0, Math.min(br.height - 120, br.bottom - cr.top)); // how much of the map the card covers
+        map.easeTo({ center: [pt.lng, pt.lat], zoom: PICKZ, padding: { top: 56, bottom: covered + 56 + 74, left: 0, right: 0 }, duration: 700 });
+      }
     }
+    function unpick() { if (sel) sel.classList.remove('sel'); sel = null; card.hidden = true; if (map) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); }
     function markerEl(x, pt) {
       const b = h('button', { class: 'gpin' + (pt.approx ? ' approx' : ''), type: 'button', 'aria-label': x.it.rv.name + ', ' + (x.st.word || L.shownName(S.settings, x.it.rv.stage)) + (pt.approx ? ', placed from the address' : '') });
       b.appendChild(P.make(x.st.form, x.st.care, { size: 'rw', buds: x.st.buds, flowers: x.st.flowers, still: false, vid: x.it.rv.id, kind: x.st.pkind }));
@@ -215,7 +222,7 @@
         let settled = !!(lastView || hereOk); // false: still looking for you, so pins may set the view
         map = new lib.Map({ container: mapEl, style, center: at.center, zoom: at.zoom, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false });
         map.touchZoomRotate.disableRotation();
-        map.on('click', () => { if (sel) sel.classList.remove('sel'); sel = null; card.hidden = true; });
+        map.on('click', () => { if (!card.hidden) unpick(); });
         map.on('moveend', () => { if (map) { const c = map.getCenter(); lastView = { center: [c.lng, c.lat], zoom: map.getZoom() }; } });
         // a hand on the map ends the search for a starting view
         map.on('dragstart', () => { settled = true; });
