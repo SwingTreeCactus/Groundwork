@@ -178,6 +178,22 @@ with sync_playwright() as p:
     pg.evaluate("() => RV.store.saveSettings(s => { const t = new Date().toISOString(); s.exhibits = { 'first-study': t, rv25: t, area: t, studies3: t, rv50: t, streak26: t, first10: t, streak52: t }; })")
     pg.goto(base+'#/insights'); pg.wait_for_selector('.gscene'); pg.wait_for_timeout(200)
     pg.locator('.gsquare').screenshot(path=f'{OUT}/b-exhibits.png')
+    # v2.64: carry an earned object onto the grass; it settles off the beds and stays there; carried back, it rejoins the others
+    mv = pg.locator('.gsquare .gmov[data-k="f-area"]'); mv.scroll_into_view_if_needed(); pg.wait_for_timeout(150)
+    bb = mv.bounding_box(); mx, my = bb['x']+bb['width']/2, bb['y']+bb['height']/2
+    pg.mouse.move(mx, my); pg.mouse.down(); pg.mouse.move(mx, my-10, steps=2); pg.mouse.move(mx-40, my-260, steps=15); pg.wait_for_timeout(100)
+    check(pg.locator('.gmov.lifted').count() == 1 and pg.locator('.gghost').count() == 1, 'v2.64: a dragged milestone lifts and shows where it will settle')
+    pg.mouse.up(); pg.wait_for_timeout(700)
+    sp = pg.evaluate("(RV.store.S.settings.gardenSpots || {})['f-area']")
+    check(sp is not None and pg.locator('.gplaced .gmov[data-k="f-area"]').count() == 1 and pg.locator('.gsquare:not(.gplaced) .gmov[data-k="f-area"]').count() == 0, 'v2.64: let go on the grass, it stands there (saved as %s)' % sp)
+    ov = pg.evaluate("""() => { const o = document.querySelector('.gplaced .gmov').getBoundingClientRect(); return [...document.querySelectorAll('.gscene .gbed')].some(b => { const r = b.getBoundingClientRect(); return o.right > r.left && o.left < r.right && o.bottom > r.top + 2 && o.top < r.bottom; }); }""")
+    check(not ov, 'v2.64: it settles on the grass, not on a bed')
+    pg.reload(); pg.wait_for_selector('.gplaced .gmov'); pg.wait_for_timeout(200)
+    mv = pg.locator('.gplaced .gmov[data-k="f-area"]'); mv.scroll_into_view_if_needed(); pg.wait_for_timeout(150)
+    bb = mv.bounding_box(); mx, my = bb['x']+bb['width']/2, bb['y']+bb['height']/2
+    sq = pg.locator('.gsquare:not(.gplaced)'); sq.scroll_into_view_if_needed(); bb = mv.bounding_box(); mx, my = bb['x']+bb['width']/2, bb['y']+bb['height']/2; sb = sq.bounding_box()
+    pg.mouse.move(mx, my); pg.mouse.down(); pg.mouse.move(mx, my+10, steps=2); pg.mouse.move(sb['x']+sb['width']/2, sb['y']+sb['height']-12, steps=15); pg.mouse.up(); pg.wait_for_timeout(700)
+    check(not pg.evaluate("RV.store.S.settings.gardenSpots || {}") and pg.locator('.gplaced').count() == 0, 'v2.64: carried back to the foot, it rejoins the others')
     pg.evaluate("() => RV.store.saveSettings(s => { const t = new Date().toISOString(); s.exhibits = { 'first-study': t, rv25: t, area: t }; })")
     pg.click('.o-guide', force=True); pg.click('.sheet .ctile.ms'); pg.wait_for_selector('.exgrid'); pg.wait_for_timeout(200); shot('exhibit-sheet'); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
     pg.wait_for_timeout(2000) # let the day's first visitor sighting save (one re-render)

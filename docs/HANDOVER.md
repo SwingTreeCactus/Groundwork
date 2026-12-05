@@ -1,15 +1,15 @@
-# Groundwork handover (2026-12-03, after v2.63.1)
+# Groundwork handover (2026-12-04, after v2.64.0)
 
 Read this first in a new chat, then claude/design-doc.md (the design log's current part, sections 68 on) for detail; earlier sections are in claude/design-doc-1.md (1–27, the original spec), claude/design-doc-2.md (28–50) and claude/design-doc-3.md (51–67). Repo: docs/DESIGN.md, DESIGN-1.md, DESIGN-2.md, DESIGN-3.md. This file is the current state; it is rewritten whenever anything changes.
 
 ## The project
 - Groundwork: Mark's private, mobile-first PWA for door-to-door return visits (field service follow-up). Live at https://mygroundwork.app.
 - Repo: SwingTreeCactus/groundwork (redirects to SwingTreeCactus/Groundwork). Push to main deploys. Clone it in the new session (add_repo, then clone to /home/claude/groundwork).
-- Current release: v2.63.1 (`RV.VERSION` in js/app.js), service-worker cache `rvapp-v134` (sw.js).
+- Current release: v2.64.0 (`RV.VERSION` in js/app.js), service-worker cache `rvapp-v135` (sw.js).
 - Servers (Cloudflare Workers, Mark's account, edited in the dashboard, not connected to GitHub): `groundwork-auth` (Drive sign-in, worker/token-helper.js), `groundwork-ai` (shared Claude key, worker/ai-proxy.js) and `groundwork-stats` (usage counts, worker/stats.js, D1 database `groundwork-stats`). Never ask Mark to paste a secret or API key into chat; secrets go into Cloudflare as the Secret type.
 
 ## Working rules (Mark's standing preferences)
-- Every release: bump `RV.VERSION` and the sw.js `CACHE` (next: 2.63.2 or 2.64.0 / rvapp-v135), run all tests, commit and push, add a design-doc entry to docs/DESIGN.md (the current part; start a new part past about 60 KB, since a file over about 25,000 tokens can't be read whole for the upload) and project_write the whole file to claude/design-doc.md, and send the zip `Groundwork-v<VERSION>.zip` (made with `git archive`).
+- Every release: bump `RV.VERSION` and the sw.js `CACHE` (next: 2.64.1 or 2.65.0 / rvapp-v136), run all tests, commit and push, add a design-doc entry to docs/DESIGN.md (the current part; start a new part past about 60 KB, since a file over about 25,000 tokens can't be read whole for the upload) and project_write the whole file to claude/design-doc.md, and send the zip `Groundwork-v<VERSION>.zip` (made with `git archive`).
 - Keep the project docs current: after any release, setup step or decision, project_write docs/HANDOVER.md to claude/handover.md (and DESIGN.md to claude/design-doc.md after a release). Durable decisions and plans also go in project docs, not only in chat.
 - Planning or diagnosis requests: no code until Mark says to build. Mockups are not builds: don't touch the app or repo while mocking up.
 - Wording: groups of topics are "categories" (never "theme", which means light/dark); creating things on the Topics page is "New", since "Add" there reads as putting something on Today.
@@ -53,9 +53,9 @@ Read this first in a new chat, then claude/design-doc.md (the design log's curre
 - App: `RV.config.aiProxy` = https://groundwork-ai.swingtreecactus.workers.dev. `RV.ai.available()` = own key or proxy; own key wins (`RV.ai.shared()` false). Settings › Note cleanup shows "Included with Groundwork", model choice, and the own key under a "Use your own API key" details row.
 - Console check from mygroundwork.app: `fetch('https://groundwork-ai.swingtreecactus.workers.dev/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-groundwork-install':'test0000test0000'},body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:20,messages:[{role:'user',content:'Reply with OK.'}]})}).then(r=>r.json()).then(console.log)`.
 
-## Tests (all passing at v2.63.1)
+## Tests (all passing at v2.64.0)
 - `timeout 900 python3 -I tests/smoke.py /tmp/out/shots` (382; needs /tmp/out to exist)
-- `python3 -I tests/screens.py . /tmp/out/scr` (61)
+- `python3 -I tests/screens.py . /tmp/out/scr` (65)
 - `python3 -I tests/drive_folder.py` (37; occasionally flaky, rerun), `python3 -I tests/ai_cleanup.py` (61; its Clean up checks are occasionally flaky, on v2.62.0 too: rerun)
 - `python3 -I tests/kinds.py . /tmp/out/k` (23), `python3 -I tests/areas_ui.py . /tmp/out/ar` (42), `python3 -I tests/recheck_ui.py [shots dir]` (29), `node tests/geo-dist.test.js` (4)
 - `node tests/next.test.js` (6), `python3 -I tests/next_ui.py [shots dir]` (19), `python3 -I tests/contact_ui.py [shots dir]` (33), `python3 -I tests/directions_ui.py [shots dir]` (21)
@@ -82,6 +82,7 @@ Read this first in a new chat, then claude/design-doc.md (the design log's curre
   - v2.55: in Playwright, `pg.evaluate("RV.ui.toast(...)")` calls the returned dismiss function (a function result is invoked): use `void RV.ui.toast(...)`. Drags must stay inside the viewport and start off the tab bar (scroll the element to the centre first).
 
 ## Recent history
+- v2.64.0: move the milestones around the garden (design-doc 87): press and hold an earned object at the foot of the garden (or drag with a mouse), carry it onto the grass and let go; it snaps to the nearest free spot clear of beds, plants, signs and the gate objects, and is saved in `settings.gardenSpots`; dropped back at the foot it rejoins the others. To watch on Mark's phone: the hold-then-drag feel on iPhone (no page scroll while carrying, no text-selection callout), and whether there's enough open grass in a full garden.
 - v2.63.1: the Interested tab and names in the garden (design-doc 86): the second tab and its screen title say Interested (the person is still a "contact" everywhere else; Mark can widen it); a small wooden name stake under each plant in the garden (first name, last initial when two share one, in front of every plant). Canvas: https://claude.ai/artifact/84Em1JBXibdcojySR8EuAY. To watch on Mark's phone: whether stakes crowd a full bed, and whether the rest of the app should say Interested too.
 - v2.63.0: keeping data safe on iPhone (design-doc 85, js/safety.js): the Today backup card reworded ("Keep a copy in Google Drive", "Your N contacts are only on this phone…", footnote on daily copies), shown from 5 contacts or 3 days after the first, Not now waits a week then three weeks; in an iPhone browser tab a Home Screen card leads Today (why, and back up first when there are contacts) with a Show me how sheet (back up, Share, Add to Home Screen, Restore there; removing the icon removes the data), Later until Safari opens it again. To watch on Mark's phone: the card in Safari and the steps end to end (back up to Drive in Safari, add to the Home Screen, connect Drive there and see the contacts come back); whether the backup card's timing feels right.
 - v2.62.0: address edits re-check the area and the pin (design-doc 84, js/recheck.js): Done on a changed address looks it up and moves the contact to the area its spot is in ("Moved to Oak Park", Undo; a hand-picked area wins; outside every shape no change); a geotagged contact whose new address is over 150 m from the pin asks (Use the address / Keep the pin); Pin here (and New contact's Geotag) asks when over 150 m from the typed address; Remove pin; edits made offline are checked later (card on the contact page, or the map's lookup). To watch on Mark's phone: whether 150 m asks too often on real addresses; the in-place edit staying open through the sheets.
