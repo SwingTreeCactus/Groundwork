@@ -2737,3 +2737,7 @@ body.landview.sandbox::before { top: env(safe-area-inset-top, 0px); }
   .land-card { background: rgba(255, 253, 249, .72); }
   .land-card .lcn b, .land-card .lcf b, .land-card .lcd p { text-shadow: 0 0 6px rgba(255, 253, 249, .9); }
 }
+/* the card is always light glass, so its words and plain buttons stay dark even in dark mode */
+.land-card, .land-card .lco { color: #1F1D1A; }
+.land-card .lcb .btn:not(.primary) { color: #1F1D1A; border: 1px solid rgba(60, 45, 30, .18); }
+.land-card .lcb .btn.primary { color: #FFFDF9; }
