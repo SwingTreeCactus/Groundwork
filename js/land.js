@@ -158,7 +158,7 @@
   // plants sit loosely on it; a stepping-stone trail wanders past every plant; trails run out to the neighbours;
   // trees sway, cloud shadows drift, props give each district a character. Model games: Township, Hay Day,
   // Animal Crossing, Stardew (see docs/GARDEN-MAP.md, "What makes the model games feel alive").
-  const TW = 112, TH = 68, LIFT = 8;
+  const TW = 150, TH = 91, LIFT = 8; // roomy lots: the plants keep their size, the space between them grows
   const NS = 'http://www.w3.org/2000/svg';
   const f2 = (p) => p[0].toFixed(1) + ',' + p[1].toFixed(1);
   const pts = (arr) => arr.map(f2).join(' ');
@@ -238,7 +238,7 @@
     const entries = Array.from(cells.entries()).map(([k, v]) => { const [x, y] = k.split(',').map(Number); return { x, y, v }; });
     // where each plant stands: its lot, loosened a little
     const spot = new Map();
-    entries.forEach((e) => { if (e.v.p) { const r = rng(e.v.p.id || (e.x + ',' + e.y)); spot.set(e.v.p, P(e.x + 0.5 + (r() - 0.5) * 0.34, e.y + 0.5 + (r() - 0.5) * 0.34, LIFT)); } });
+    entries.forEach((e) => { if (e.v.p) { const r = rng(e.v.p.id || (e.x + ',' + e.y)); spot.set(e.v.p, P(e.x + 0.5 + (r() - 0.5) * 0.26, e.y + 0.5 + (r() - 0.5) * 0.26, LIFT)); } });
     const nearPlant = (x, y, d) => { for (const q of spot.values()) if (Math.hypot((q[0] - x) / 1.4, q[1] - y) < d) return true; return false; };
     const o = [];
     o.push('<defs>' +
@@ -294,12 +294,12 @@
     const lawnSpots = entries.filter((e) => e.v.t === 'lawn');
     lawnSpots.forEach((e) => {
       const p = P(e.x + 0.25 + rand() * 0.5, e.y + 0.25 + rand() * 0.5, LIFT);
-      if (nearPlant(p[0], p[1], 46)) return;
+      if (nearPlant(p[0], p[1], 62)) return;
       const r = rand();
-      if (r < 0.28) decor.push([p[1], treeSvg(p[0], p[1], 1.05 + rand() * 0.45, rand)]);
-      else if (r < 0.36) decor.push([p[1], pineSvg(p[0], p[1], 1 + rand() * 0.4, rand)]);
-      else if (r < 0.56) decor.push([p[1], bushSvg(p[0], p[1], 1.25 + rand() * 0.3, rand)]);
-      else if (r < 0.78) decor.push([p[1], flowers(p[0], p[1], rand)]);
+      if (r < 0.2) decor.push([p[1], treeSvg(p[0], p[1], 1.05 + rand() * 0.45, rand)]);
+      else if (r < 0.26) decor.push([p[1], pineSvg(p[0], p[1], 1 + rand() * 0.4, rand)]);
+      else if (r < 0.42) decor.push([p[1], bushSvg(p[0], p[1], 1.25 + rand() * 0.3, rand)]);
+      else if (r < 0.62) decor.push([p[1], flowers(p[0], p[1], rand)]);
       else decor.push([p[1], tuft(p[0], p[1], '#86B656') + tuft(p[0] + 9, p[1] + 3, '#86B656')]);
     });
     const kinds = Object.keys(PROPS);
@@ -310,7 +310,7 @@
       for (let i = 0; i < n; i++) {
         const e = pool[Math.floor(rand() * pool.length)];
         const p = P(e.x + 0.5, e.y + 0.5, LIFT);
-        if (nearPlant(p[0], p[1], 54)) continue;
+        if (nearPlant(p[0], p[1], 66)) continue;
         decor.push([p[1] + 1, PROPS[order[i % order.length]](p[0], p[1], rand)]);
       }
     });
@@ -534,7 +534,7 @@
       z = Math.max(ZMIN(), Math.min(ZMAX, z * Math.exp(-e.deltaY * 0.0015)));
       tx = mx - wx * z; ty = my - wy * z; clamp(); apply();
     }, { passive: false });
-    requestAnimationFrame(() => { if (camMemo) { z = camMemo.z; tx = camMemo.tx; ty = camMemo.ty; clamp(); apply(); } else frameCells((v) => v.di === 0, 0.78); });
+    requestAnimationFrame(() => { if (camMemo) { z = camMemo.z; tx = camMemo.tx; ty = camMemo.ty; clamp(); apply(); } else frameCells((v) => v.di === 0, 0.74); });
     const onResize = () => { clamp(); apply(); };
     root.addEventListener('resize', onResize);
     document.body.classList.add('landview');
