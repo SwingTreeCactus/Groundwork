@@ -2732,4 +2732,8 @@ body.landview.sandbox::before { top: env(safe-area-inset-top, 0px); }
 .land-card .lcd { background: rgba(246, 241, 231, .6); }
 .land-card .lcg .gprog { background: rgba(120, 100, 70, .16); }
 .land-card .lcb .btn:not(.primary) { background: rgba(255, 253, 249, .55); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .land-card { background: rgba(255, 253, 249, .94); } }
+/* browsers that can't blur (Firefox on Android) still get a see-through card, a little more solid so words stay readable */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .land-card { background: rgba(255, 253, 249, .72); }
+  .land-card .lcn b, .land-card .lcf b, .land-card .lcd p { text-shadow: 0 0 6px rgba(255, 253, 249, .9); }
+}
