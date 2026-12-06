@@ -2798,3 +2798,8 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
 /* the two first buttons stack, the same width, so large text never pushes them off the screen */
 .gstart { flex-direction: column; align-items: center; flex-wrap: nowrap; padding-left: 16px; padding-right: 16px; }
 .gstart .btn { width: 100%; max-width: 320px; justify-content: center; white-space: normal; text-align: center; }
+
+/* v2.67 (sandbox): on Android Chrome the space below the tabs can still open up while scrolling (the browser's own
+   bars move). Paint below the tab bar, and below the contact dock when the tabs slide away, so no band ever shows. */
+.tabbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 160px; background: inherit; pointer-events: none; }
+.rvdock::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 160px; background: var(--bg); pointer-events: none; }
