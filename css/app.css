@@ -2789,3 +2789,7 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
 :where(button.link) { background: none; border: 0; padding: 6px 4px; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .coach .link { text-decoration: none; color: var(--green-t); padding: 2px 4px; }
 .st .stlater { color: var(--muted); font-size: .9rem; }
+.gstart { flex-wrap: wrap; gap: 10px; }
+.gstart .grestore { background: var(--surface); }
+.gstart { flex-wrap: nowrap; padding-left: 12px; padding-right: 12px; }
+.gstart .btn { padding-left: 16px; padding-right: 16px; white-space: nowrap; }
