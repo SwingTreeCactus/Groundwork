@@ -23,7 +23,8 @@
   const MENU = () => {
     const cnt = (k) => ST.libItems(k).length;
     return [
-      ['Prepare', [['lib/topic', lbl('topics'), cnt('topic') + ' saved', 'note'], ['campaigns', lbl('campaign') + 's', cnt('campaign') + ' saved', 'calendar']]],
+      ['Prepare', [['lib/topic', lbl('topics'), cnt('topic') + ' saved', 'note'], ['campaigns', lbl('campaign') + 's', cnt('campaign') + ' saved', 'calendar'],
+        ['#/areas', lbl('neighborhood') + 's', ST.neighborhoods().length + ' saved', 'shape']]],
       ['App', [['display', 'Display', 'Theme, text size, Home screen', 'sliders'], ['data', 'Backup and import', null, 'download'],
         ['ai', 'Note cleanup', RV.ai && RV.ai.available() ? 'Claude is on' : 'Off', 'sparkle'], ['directions', 'Directions', mapsLabel(), 'navigation'], ['notify', 'Notifications', RV.reminders && RV.reminders.state().on ? 'Reminders at ' + RV.reminders.state().time : 'Off', 'bell'], ['security', 'Security', S.settings.lock.on ? 'PIN lock is on' : 'PIN lock is off', 'lock']]],
       [null, [['customize', 'Customize', 'Stages, archive reasons, fields, labels', 'edit']]],
@@ -57,7 +58,7 @@
       title: 'Menu',
       el: h('div', null,
         MENU().map(([head, rows]) => h('section', { class: 'setgroup' }, head ? h('h2', { class: 'sethead' }, head) : null,
-          rows.map(([path, title, sub, ic]) => setRow('#/settings/' + path, title, sub, ic)))),
+          rows.map(([path, title, sub, ic]) => setRow(path[0] === '#' ? path : '#/settings/' + path, title, sub, ic)))),
         h('a', { class: 'setfoot', href: '#/settings/about' }, 'Groundwork ' + RV.VERSION)),
     };
   }
@@ -403,47 +404,8 @@
 
   // ---------- lists and custom fields ----------
   function fields() {
-    // areas: one list, with how many records use each; rename merges into an existing name
-    const areaKey = (x) => String(x || '').trim().replace(/\s+/g, ' ').toLowerCase();
-    const abox = h('div');
-    const live = () => S.rvs.filter((r) => !r.deletedAt);
-    function renderAreas() {
-      const names = ST.neighborhoods();
-      abox.replaceChildren(h('div', { class: 'list' }, names.length ? names.map((n) => {
-        const used = live().filter((r) => r.neighborhood === n).length;
-        return h('button', { class: 'row area-row', type: 'button', onclick: () => areaSheet(n, used) },
-          h('div', { class: 'main' }, h('div', { class: 'name' }, n), h('div', { class: 'line2' }, used + ' ' + (used === 1 ? 'contact' : 'contacts'),
-            names.some((x) => x !== n && areaKey(x) === areaKey(n)) ? h('span', { class: 'dup-hint' }, ' · Looks like a duplicate. Tap to merge') : null)), icon('right', 18));
-      }) : h('div', { class: 'muted small', style: { padding: '14px 16px' } }, 'None yet.')),
-      saveBtn('Add ' + lbl('neighborhood').toLowerCase(), async () => {
-        const v = String(await UI.textPrompt({ title: 'New ' + lbl('neighborhood').toLowerCase(), placeholder: 'Name' }) || '').trim().replace(/\s+/g, ' ');
-        if (!v) return;
-        if (ST.neighborhoods().some((n) => areaKey(n) === areaKey(v))) { toast('Already on the list'); return; }
-        save((s) => { s.lists.neighborhoods = U.uniq(s.lists.neighborhoods.concat(v)); }); renderAreas();
-      }, 'sm'));
-    }
-    function areaSheet(name, used) {
-      sheet(name, (close) => h('div', null,
-        h('button', { class: 'opt', type: 'button', onclick: async () => {
-          close();
-          const v = String(await UI.textPrompt({ title: 'Rename ' + name, value: name, placeholder: 'Name' }) || '').trim().replace(/\s+/g, ' ');
-          if (!v || v === name) return;
-          const other = ST.neighborhoods().find((n) => n !== name && areaKey(n) === areaKey(v));
-          const target = other || v;
-          live().filter((r) => r.neighborhood === name).forEach((r) => ST.updateRv(r.id, { neighborhood: target }));
-          save((s) => { s.lists.neighborhoods = U.uniq(s.lists.neighborhoods.filter((n) => n !== name).concat(target)); if (RV.areas) s.areaShapes = RV.areas.renamed(s.areaShapes || [], name, target); });
-          toast(other ? 'Merged into ' + other : 'Renamed to ' + target);
-          renderAreas();
-        } }, h('div', null, h('div', null, 'Rename or merge'), h('div', { class: 'sub' }, 'Type an existing name to merge them'))),
-        h('button', { class: 'opt', type: 'button', onclick: async () => {
-          close();
-          if (used && !(await confirmDialog({ title: 'Remove ' + name + '?', message: used + ' ' + (used === 1 ? 'contact' : 'contacts') + ' will have no ' + lbl('neighborhood').toLowerCase() + '.', confirmText: 'Remove', danger: true }))) return;
-          live().filter((r) => r.neighborhood === name).forEach((r) => ST.updateRv(r.id, { neighborhood: '' }));
-          save((s) => { s.lists.neighborhoods = s.lists.neighborhoods.filter((n) => n !== name); if (RV.areas) s.areaShapes = RV.areas.removed(s.areaShapes || [], name); });
-          renderAreas();
-        } }, h('div', null, h('div', null, 'Remove'), h('div', { class: 'sub' }, used ? 'Clears it from ' + used + ' ' + (used === 1 ? 'contact' : 'contacts') : 'Not used on any record')))));
-    }
-    renderAreas();
+    // v2.66: areas are managed on their own page (#/areas); this row leads there
+    const abox = setRow('#/areas', 'Manage ' + lbl('neighborhood').toLowerCase() + 's', ST.neighborhoods().length + ' saved · rename, merge, draw on the map', 'shape');
     const hm = h('textarea', { value: S.settings.lists.howMet.join('\n'), style: { minHeight: '110px' } });
     hm.addEventListener('change', () => save((s) => { s.lists.howMet = U.uniq(hm.value.split('\n').map((x) => x.trim()).filter(Boolean)); }));
     const cbox = h('div');

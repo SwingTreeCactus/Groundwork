@@ -74,4 +74,17 @@ test('rename carries the shape; merging into a shaped area keeps that shape; rem
   assert.deepEqual(A.removed(s, 'oak park').map((x) => x.id), ['b']);
   assert.equal(A.renamed(s, 'Nowhere', 'X'), s);
 });
+test('v2.66: look-alike names, bounds and the small drawings', () => {
+  assert.equal(A.lookAlike(['Oak Park', 'Oakpark', 'Lakeview'], 'Oakpark'), 'Oak Park');
+  assert.equal(A.lookAlike(['Oak Park', 'Lakeview'], 'Lakeview'), '');
+  assert.equal(A.lookAlike(['Oak-Park', 'oak park'], 'oak park'), 'Oak-Park');
+  assert.deepEqual(A.bounds([[1, 2], { lng: -1, lat: 5 }]), [[-1, 2], [1, 5]]);
+  assert.equal(A.bounds([]), null);
+  const sk = A.sketch([{ pts: [[0, 0], [1, 0], [1, 1], [0, 1]] }], 100, 100, 10, [{ lng: 0.5, lat: 0.5 }]);
+  assert.equal(sk.paths.length, 1);
+  assert.ok(/^M[\d. ]+L/.test(sk.paths[0]));
+  const nums = sk.paths[0].match(/[\d.]+/g).map(Number);
+  assert.ok(nums.every((v) => v >= 9.9 && v <= 90.1), 'inside the padded box');
+  assert.ok(Math.abs(sk.dots[0][0] - 50) < 0.6 && Math.abs(sk.dots[0][1] - 50) < 0.6, 'the point lands in the middle');
+});
 console.log(n + ' passed');

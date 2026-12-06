@@ -111,6 +111,30 @@
   }
   const removed = (shapes, area) => shapes.filter((s) => key(s.area) !== key(area));
 
+  // v2.66: names that are probably the same place ("Oakpark" and "Oak Park"): letters and digits only
+  const loose = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const lookAlike = (names, name) => names.find((n) => n !== name && loose(n) && loose(n) === loose(name)) || '';
+  // [[minLng, minLat], [maxLng, maxLat]] around points ([[lng, lat]] or [{lng, lat}]), or null
+  function bounds(pts) {
+    const ll = (pts || []).map((p) => (Array.isArray(p) ? p : [p.lng, p.lat])).filter((p) => isFinite(p[0]) && isFinite(p[1]));
+    if (!ll.length) return null;
+    return [[Math.min(...ll.map((p) => p[0])), Math.min(...ll.map((p) => p[1]))], [Math.max(...ll.map((p) => p[0])), Math.max(...ll.map((p) => p[1]))]];
+  }
+  // A small drawing of shapes: SVG path data in a w×h box (north up, longitude squeezed by latitude), with the
+  // points ({lng, lat}) placed in the same frame. shapes: [{ pts, holes }].
+  function sketch(shapes, w, h, pad, points) {
+    const all = [].concat(...shapes.map((s) => s.pts));
+    const b = bounds(all.concat((points || []).map((p) => [p.lng, p.lat])));
+    if (!b) return { paths: [], dots: [] };
+    const k = Math.cos(((b[0][1] + b[1][1]) / 2) * Math.PI / 180);
+    const bw = Math.max(1e-6, (b[1][0] - b[0][0]) * k), bh = Math.max(1e-6, b[1][1] - b[0][1]);
+    const sc = Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh);
+    const ox = (w - bw * sc) / 2, oy = (h - bh * sc) / 2;
+    const xy = (p) => [ox + (p[0] - b[0][0]) * k * sc, oy + (b[1][1] - p[1]) * sc];
+    const d = (r) => 'M' + r.map((p) => xy(p).map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z';
+    return { paths: shapes.map((s) => [s.pts].concat(s.holes || []).map(d).join('')), dots: (points || []).map((p) => xy([p.lng, p.lat])) };
+  }
+
   // polygon-clipping, loaded once on first use
   let pcP = null;
   function loadClip() {
@@ -125,6 +149,6 @@
     return pcP;
   }
 
-  RV.areas = { COLORS, key, list, shapeOf, colorOf, inRing, inside, areaAt, snap, trim, moves, renamed, removed, loadClip, ringArea };
+  RV.areas = { COLORS, key, list, shapeOf, colorOf, inRing, inside, areaAt, snap, trim, moves, renamed, removed, loadClip, ringArea, loose, lookAlike, bounds, sketch };
   if (typeof module !== 'undefined' && module.exports) module.exports = RV.areas;
 })(typeof window !== 'undefined' ? window : globalThis);

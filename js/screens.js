@@ -804,7 +804,9 @@
       const now = new Date();
       // with the garden on, an area shows its thirsty plants instead of "N due"
       const thirsty = (g) => gardenOn() ? g.items.map((i) => ({ i, st: gstate(i) })).filter((x) => x.st.form && x.st.care && x.st.care <= G.CARE.DRY) : [];
-      listBox.replaceChildren(...groups.map((g) => {
+      // v2.66: one way into managing areas from the Areas view
+      const manage = RV.areasPage ? h('div', { class: 'aviewtop' }, h('a', { class: 'gmap-areas inline', href: '#/areas' }, icon('shape', 18), 'Edit ' + lbl('neighborhood').toLowerCase() + 's')) : null;
+      listBox.replaceChildren(...[manage].filter(Boolean), ...groups.map((g) => {
         const open = openFolders.has(g.key);
         const due = gardenOn() ? 0 : g.items.filter((i) => i.att.state === 'overdue').length;
         const dry = thirsty(g);
@@ -1191,7 +1193,9 @@
     // v2.61: the area moved here from under the name
     const areaPick = async () => {
       const names = ST.neighborhoods(); if (rv.neighborhood && !names.includes(rv.neighborhood)) names.push(rv.neighborhood);
-      const v = await UI.pick(lbl('neighborhood'), [{ value: '', label: '(none)' }].concat(names.map((x) => ({ value: x, label: x }))), rv.neighborhood || '');
+      const MANAGE = '__manage__';
+      const v = await UI.pick(lbl('neighborhood'), [{ value: '', label: '(none)' }].concat(names.map((x) => ({ value: x, label: x })), RV.areasPage ? [{ value: MANAGE, label: 'Manage ' + lbl('neighborhood').toLowerCase() + 's…', sub: 'Rename, merge, draw them on the map' }] : []), rv.neighborhood || '');
+      if (v === MANAGE) { location.hash = '#/areas'; return; }
       if (v !== undefined && v !== null && v !== (rv.neighborhood || '')) { const before = rv.neighborhood || ''; ST.updateRv(rv.id, { neighborhood: v }); toast('Saved', { seconds: 4, actions: [{ label: 'Undo', fn: () => ST.updateRv(rv.id, { neighborhood: before }) }] }); }
     };
     const aboutRows = [

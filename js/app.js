@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
-  RV.VERSION = '2.65.2';
+  RV.VERSION = '2.66.0';
   const { h, icon } = RV.dom;
   const U = RV.util, L = RV.logic, ST = RV.store, UI = RV.ui;
   const S = ST.S;
@@ -59,6 +59,7 @@
       case 'insights': return SC.insights(p[1], p[2]);
       case 'rvs': return SC.list(p[1], p[2]);
       case 'rv': return SC.detail(p[1]);
+      case 'areas': return RV.areasPage.screen(); // v2.66
       case 'calendar': return RV.calendar.screen(p[1], p[2]); // v2.53
       case 'settings':
         if (!p[1]) return SS.index();
@@ -69,7 +70,7 @@
   }
   function activeTab() {
     const p = parts()[0];
-    return { undefined: 'home', home: 'home', today: 'home', insights: 'insights', rvs: 'rvs', rv: 'rvs', calendar: 'calendar', settings: 'settings' }[p] || 'home';
+    return { undefined: 'home', home: 'home', today: 'home', insights: 'insights', rvs: 'rvs', rv: 'rvs', areas: 'rvs', calendar: 'calendar', settings: 'settings' }[p] || 'home';
   }
 
   function renderTabs() {
@@ -95,7 +96,7 @@
     // v2.28: three groups and a foot line, instead of thirteen items
     // v2.39: Prepare (topics and campaigns) leads the menu
     const groups = [
-      ['Prepare', [['lib/topic', lbl('topics'), 'note'], ['campaigns', lbl('campaign') + 's', 'calendar']]],
+      ['Prepare', [['lib/topic', lbl('topics'), 'note'], ['campaigns', lbl('campaign') + 's', 'calendar'], ['#/areas', lbl('neighborhood') + 's', 'shape']]],
       ['App', [['display', 'Display', 'sliders'], ['data', 'Backup and import', 'download'], ['ai', 'Note cleanup', 'sparkle'], ['directions', 'Directions', 'navigation'], ['notify', 'Notifications', 'bell'], ['security', 'Security', 'lock']]],
       [null, [['customize', 'Customize', 'edit']]],
     ];
@@ -110,7 +111,7 @@
         ...groups.map(([head, rows], k) => [k === 1 ? h('div', { class: 'drawer-group' }, h('label', { class: 'drawer-item drawer-switch' }, icon('moon', 20), h('span', { class: 'grow' }, 'Dark mode'),
           UI.toggle(isDark(), (on) => { ST.saveSettings((st) => { st.theme = on ? 'dark' : 'light'; }); applyDisplay(); render(); }, 'Dark mode'))) : null,
         h('div', { class: 'drawer-group' }, head ? h('div', { class: 'drawer-sub' }, head) : null,
-          rows.map(([path, label, ic]) => h('a', { class: 'drawer-item', href: '#/settings/' + path, onclick: close }, icon(ic, 20), label)))]).flat().filter(Boolean),
+          rows.map(([path, label, ic]) => h('a', { class: 'drawer-item', href: path[0] === '#' ? path : '#/settings/' + path, onclick: close }, icon(ic, 20), label)))]).flat().filter(Boolean),
         // v2.51: the last backup (Drive or a downloaded file) at the foot
         h('div', { class: 'drawer-foot' }, h('a', { href: '#/settings/about', onclick: close }, 'Groundwork ' + RV.VERSION),
           h('a', { href: '#/settings/data', onclick: close, class: 'drawer-bk' }, (() => { let d = null; try { d = localStorage.getItem('rvapp.lastBackup'); } catch (e) { /* ignore */ } return d ? 'Backed up ' + U.fmtDate(d) : 'Not backed up'; })()))));
@@ -301,6 +302,12 @@
     const calendarCards = () => { if (!RV.calendar) return; if (RV.calendar.maybeNews()) return; if (RV.review && RV.review.maybe()) return; RV.calendar.maybeLookBack(); };
     setTimeout(calendarCards, 1400);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(calendarCards, 1400); });
+    // the sandbox (test copy) says so: a label at the top, its own tab and Home Screen name
+    if (RV.config.sandbox) {
+      document.body.classList.add('sandbox');
+      document.title = 'Groundwork Sandbox';
+      const t = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (t) t.content = 'GW Sandbox';
+    }
     registerSW();
     RV.drive.start();
     // v2.52: keep the reminders helper's dates current (only while reminders are on), and refresh them once on open

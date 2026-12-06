@@ -131,11 +131,8 @@
     const live = () => RV.store.items().filter((i) => i.att.state !== 'closed').map((it) => ({ it, st: G.forItem(it, S.settings, new Date()) })).filter((x) => x.st.form);
     const chip = h('button', { class: 'gmap-chip', type: 'button', 'aria-pressed': 'false', onclick: () => { todayOnly = !todayOnly; paintChip(); paintMarkers(); } });
     const locate = h('button', { class: 'gmap-loc', type: 'button', 'aria-label': 'Show where I am', onclick: () => findMe() }, icon('navigation', 18));
-    // v2.50: area shapes are drawn and changed in a full-screen editor; they show only there
-    const editAreas = RV.areaEdit ? h('button', { class: 'gmap-areas', type: 'button', onclick: () => {
-      const c = map ? map.getCenter() : null;
-      RV.areaEdit.open({ center: c ? [c.lng, c.lat] : null, zoom: map ? map.getZoom() : null, onClose: () => paintMarkers(false) });
-    } }, icon('shape', 18), 'Edit ' + UI.lbl('neighborhood').toLowerCase() + 's') : null;
+    // v2.66: Edit areas opens the Areas page (rename, merge, draw); the shapes themselves always show on the map
+    const editAreas = RV.areasPage ? h('a', { class: 'gmap-areas', href: '#/areas' }, icon('shape', 18), 'Edit ' + UI.lbl('neighborhood').toLowerCase() + 's') : null;
     function paintChip() {
       const today = todayIds();
       const n = live().filter((x) => today.has(x.it.rv.id) && RV.geo.pointOf(x.it.rv)).length;
@@ -144,6 +141,7 @@
     }
     function pick(x) {
       if (sel) sel.classList.remove('sel');
+      if (selArea) { selArea = ''; paintAreaFocus(); }
       const m = markers.get(x.it.rv.id); sel = m ? m.getElement() : null; if (sel) sel.classList.add('sel');
       // v2.65: the glass status card (as in the garden), and the map glides to the same closeness every time,
       // the plant in the middle of the map the card leaves open
@@ -157,7 +155,68 @@
         map.easeTo({ center: [pt.lng, pt.lat], zoom: PICKZ, padding: { top: 56, bottom: covered + 56 + 74, left: 0, right: 0 }, duration: 700 });
       }
     }
-    function unpick() { if (sel) sel.classList.remove('sel'); sel = null; card.hidden = true; if (map) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); }
+    function unpick() { if (sel) sel.classList.remove('sel'); sel = null; selArea = ''; paintAreaFocus(); card.hidden = true; if (map) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); }
+    // ---------- v2.66: areas on the map, like plants: always there (faint, under the pins), tap one for its card ----------
+    let selArea = '', areaLabels = [];
+    const A = RV.areas;
+    const fcol = (features) => ({ type: 'FeatureCollection', features });
+    const ringOf = (pts) => pts.concat([pts[0]]);
+    function areasGeo() {
+      return fcol((A ? A.list(S.settings) : []).map((s) => ({ type: 'Feature', properties: { name: s.area, color: A.colorOf(S.settings, s.area) },
+        geometry: { type: 'Polygon', coordinates: [ringOf(s.pts)].concat((s.holes || []).map(ringOf)) } })));
+    }
+    function paintAreas() {
+      if (!map || !A || !map.getSource('g-areas')) return;
+      map.getSource('g-areas').setData(areasGeo());
+      for (const m of areaLabels) m.remove();
+      areaLabels = A.list(S.settings).map((s) => {
+        const c = s.pts.reduce((a, p) => [a[0] + p[0] / s.pts.length, a[1] + p[1] / s.pts.length], [0, 0]);
+        const el = h('button', { class: 'garea', type: 'button', style: { color: A.colorOf(S.settings, s.area) }, onclick: (e) => { e.stopPropagation(); pickArea(s.area); } }, s.area);
+        return new root.maplibregl.Marker({ element: el }).setLngLat(c).addTo(map);
+      });
+      paintAreaFocus();
+    }
+    function paintAreaFocus() {
+      if (!map || !map.getLayer('g-areas-line')) return;
+      const on = ['==', ['get', 'name'], selArea];
+      map.setPaintProperty('g-areas-fill', 'fill-opacity', selArea ? ['case', on, 0.16, 0.03] : 0.06);
+      map.setPaintProperty('g-areas-line', 'line-opacity', selArea ? ['case', on, 0.95, 0.25] : 0.5);
+      map.setPaintProperty('g-areas-line', 'line-width', selArea ? ['case', on, 2.5, 1.5] : 1.5);
+      for (const m of areaLabels) m.getElement().classList.toggle('dim', !!selArea && m.getElement().textContent !== selArea);
+    }
+    function areaCard(name) {
+      const AP = RV.areasPage, lw = UI.lbl('neighborhood').toLowerCase();
+      const inIt = RV.store.items().filter((i) => i.att.state !== 'closed' && A.key(i.rv.neighborhood) === A.key(name));
+      const lastV = inIt.reduce((m, i) => (i.entries || []).reduce((mm, e) => (!e.deletedAt && (e.type === 'visit' || e.type === 'nh') && Date.parse(e.at) > mm ? Date.parse(e.at) : mm), m), 0);
+      const n = inIt.length;
+      return [
+        h('button', { class: 'gx scgrab', type: 'button', 'aria-label': 'Close', onclick: () => unpick() }, h('i')),
+        h('div', { class: 'sch' },
+          h('div', { class: 'scn' }, h('b', null, name), h('span', null, (n ? n + ' ' + (n === 1 ? 'person' : 'people') : 'No one yet') + (lastV ? ' · last visit ' + RV.util.relTime(lastV) : '')))),
+        h('div', { class: 'scb three acb' },
+          h('a', { class: 'btn primary', href: '#/rvs/area/' + encodeURIComponent(name) }, 'See people'),
+          h('button', { class: 'btn', type: 'button', onclick: () => { unpick(); AP.draw(name, () => paintAreas()); } }, icon('shape', 16), 'Edit shape'),
+          h('button', { class: 'btn ambtn', type: 'button', 'aria-label': 'More for ' + name + ': rename, merge, remove', onclick: () => AP.options(name, () => { unpick(); paintAreas(); }) }, icon('more', 18))),
+        h('a', { class: 'scall', href: '#/areas' }, 'All ' + lw + 's', icon('right', 16)),
+      ];
+    }
+    function pickArea(name) {
+      const s = A && A.shapeOf(S.settings, name);
+      if (!s || !RV.areasPage) return;
+      if (sel) sel.classList.remove('sel'); sel = null;
+      selArea = s.area; paintAreaFocus();
+      card.className = 'gcard scard acard2';
+      card.replaceChildren(...areaCard(s.area));
+      const tb = document.querySelector('.tabbar');
+      card.style.bottom = (tb && !document.body.classList.contains('tabs-away') ? tb.offsetHeight : 0) + 'px';
+      card.hidden = false; card.classList.remove('up'); void card.offsetHeight; card.classList.add('up');
+      const b = A.bounds(s.pts);
+      if (map && b) {
+        const br = box.getBoundingClientRect(), cr = card.getBoundingClientRect();
+        const covered = Math.max(0, Math.min(br.height - 120, br.bottom - cr.top));
+        map.fitBounds(b, { padding: { top: 60, bottom: covered + 40, left: 30, right: 30 }, maxZoom: 17, duration: 700 });
+      }
+    }
     function markerEl(x, pt) {
       const b = h('button', { class: 'gpin' + (pt.approx ? ' approx' : ''), type: 'button', 'aria-label': x.it.rv.name + ', ' + (x.st.word || L.shownName(S.settings, x.it.rv.stage)) + (pt.approx ? ', placed from the address' : '') });
       b.appendChild(P.make(x.st.form, x.st.care, { size: 'rw', buds: x.st.buds, flowers: x.st.flowers, still: false, vid: x.it.rv.id, kind: x.st.pkind }));
@@ -222,12 +281,22 @@
         let settled = !!(lastView || hereOk); // false: still looking for you, so pins may set the view
         map = new lib.Map({ container: mapEl, style, center: at.center, zoom: at.zoom, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false });
         map.touchZoomRotate.disableRotation();
-        map.on('click', () => { if (!card.hidden) unpick(); });
+        map.on('click', (e) => {
+          if (!card.hidden) { unpick(); return; }
+          const f = map.getLayer('g-areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['g-areas-fill'] })[0] : null;
+          if (f) pickArea(f.properties.name);
+        });
         map.on('moveend', () => { if (map) { const c = map.getCenter(); lastView = { center: [c.lng, c.lat], zoom: map.getZoom() }; } });
         // a hand on the map ends the search for a starting view
         map.on('dragstart', () => { settled = true; });
         map.on('zoomstart', (e) => { if (e && e.originalEvent) settled = true; });
         map.on('load', () => {
+          if (A) {
+            map.addSource('g-areas', { type: 'geojson', data: areasGeo() });
+            map.addLayer({ id: 'g-areas-fill', type: 'fill', source: 'g-areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.06 } });
+            map.addLayer({ id: 'g-areas-line', type: 'line', source: 'g-areas', paint: { 'line-color': ['get', 'color'], 'line-width': 1.5, 'line-opacity': 0.5 } });
+            paintAreas();
+          }
           paintMarkers(false);
           if (hereOk) putYou(lastHere.ll);
           if (settled) findMe({ quiet: true, move: false }); // just refresh the dot
@@ -239,7 +308,8 @@
       }
     })();
     box.gmapMap = () => map; // for tests
-    return { el: box, refresh() { paintMarkers(false); }, destroy() { open = false; if (map) { map.remove(); map = null; } } };
+    box.gmapArea = (n) => pickArea(n); // for tests
+    return { el: box, refresh() { paintMarkers(false); paintAreas(); }, destroy() { open = false; if (map) { map.remove(); map = null; } } };
   }
 
   RV.gmap = { view, restyle, THEMES, loadLib, baseStyle, isDark, placeMissing, _view: () => lastView, _forget: () => { lastView = null; lastHere = null; } };

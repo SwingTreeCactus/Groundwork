@@ -1995,8 +1995,6 @@ body.aedit-open { overflow: hidden; }
 .ae-head h1:first-child { text-align: left; }
 .ae-head .link-quiet { color: var(--fg); font-weight: 600; font-size: .98rem; min-height: 40px; }
 .ae-head .btn.sm { min-height: 40px; padding: 0 18px; }
-.ae-how { flex: none; padding: 3px; gap: 2px; }
-.ae-how button { min-height: 32px; padding: 0 10px; font-size: .82rem; }
 .ae-mapwrap { flex: 1; position: relative; min-height: 0; }
 .ae-map { position: absolute !important; inset: 0; }
 .ae-map .maplibregl-ctrl-attrib { font-size: 10px; }
@@ -2005,31 +2003,15 @@ body.aedit-open { overflow: hidden; }
 .ae-msg { font-size: 1.05rem; font-weight: 600; line-height: 1.35; min-height: 1.4em; }
 .ae-btns { display: flex; gap: 10px; }
 .ae-btns .btn { flex: 1; min-height: 50px; padding: 0 8px; white-space: nowrap; font-size: .95rem; }
-.ae-btns .btn:not(.primary), .ae-sortall { background: var(--surface2); }
+.ae-btns .btn:not(.primary) { background: var(--surface2); }
 .ae-btns .btn.primary { flex: 1.3; }
 .ae-btns .btn.warn { color: #8A5A12; }
 .ae-btns .btn:disabled { opacity: .45; }
-.ae-rows { display: flex; flex-direction: column; }
-.ae-row { display: flex; align-items: center; gap: 12px; min-height: 50px; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 0; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
-.ae-row .sw { flex: none; width: 14px; height: 14px; border-radius: 4px; }
-.ae-row .sw.none { border: 2px dashed var(--muted); box-sizing: border-box; }
-.ae-row .n { flex: 1; font-weight: 600; }
-.ae-row .c { font-size: .88rem; color: var(--muted); }
-.ae-new { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; }
 .ae-label { border: 0; background: var(--surface); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: .8rem; font-weight: 700; box-shadow: 0 1px 4px rgba(31, 29, 26, .15); cursor: pointer; white-space: nowrap; }
 .ae-h { width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; border: 3px solid #8C6A1C; background: #FFFDF9; padding: 0; cursor: grab; touch-action: none; }
 .ae-h.snapped { background: #3F6B48; }
 .ae-h.first { width: 30px; height: 30px; box-shadow: 0 0 0 7px rgba(140, 106, 28, .28); }
 .ae-mid { width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; border: 2.5px solid #8C6A1C; background: #FFFDF9; padding: 0; opacity: .95; cursor: grab; touch-action: none; }
-.ae-cross { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; pointer-events: none; z-index: 3; }
-.ae-cross[hidden], .ae-snaptag[hidden] { display: none; }
-.ae-cross i { position: absolute; display: block; background: #1F1D1A; border-radius: 2px; }
-.ae-cross .ring { left: 8px; top: 8px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; border: 3px solid rgba(31, 29, 26, .35); background: transparent; }
-.ae-cross.snapping .ring { border-color: #3F6B48; }
-.ae-cross .v1 { left: 29px; top: 0; width: 2.5px; height: 20px; } .ae-cross .v2 { left: 29px; top: 40px; width: 2.5px; height: 20px; }
-.ae-cross .h1 { left: 0; top: 29px; width: 20px; height: 2.5px; } .ae-cross .h2 { left: 40px; top: 29px; width: 20px; height: 2.5px; }
-.ae-cross .dot { left: 27px; top: 27px; width: 7px; height: 7px; border-radius: 50%; }
-.ae-snaptag { position: absolute; left: 50%; top: calc(50% + 40px); transform: translateX(-50%); z-index: 3; pointer-events: none; background: #3F6B48; color: #FFFDF9; font-size: .8rem; font-weight: 600; padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
 .ae-names, .ae-sort { display: flex; flex-direction: column; gap: 8px; }
 .ae-pick { display: flex; align-items: center; gap: 12px; min-height: 50px; border-bottom: 1px solid var(--line); font-weight: 600; }
 .ae-pick input { width: 22px; height: 22px; margin: 0; accent-color: #3F6B48; }
@@ -2704,3 +2686,72 @@ button.household .hhlbl, div.household .hhlbl { display: flex; align-items: cent
 .gscene.gzoomed { overflow: hidden; }
 .gscene > :not(.gcard) { transition: transform .6s cubic-bezier(.3, .7, .3, 1); }
 @media (prefers-reduced-motion: reduce) { .gscene > :not(.gcard) { transition: none; } }
+
+/* v2.66: managing areas. The Areas page (#/areas), areas on the Interested map, the editor's magnifier */
+.apage { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
+.aovbox { position: relative; display: block; width: 100%; height: 170px; padding: 0; border: 0; border-radius: 22px; overflow: hidden; background: var(--surface2); cursor: pointer; font: inherit; color: var(--fg); }
+.aovbox .aover { display: block; width: 100%; height: 100%; }
+.aovbox.empty { border: 1.5px dashed var(--line-strong); background: transparent; }
+.aovempty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; padding: 0 28px 30px; color: var(--muted); font-size: .92rem; line-height: 1.35; }
+.aovgo { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--surface); font-size: .82rem; font-weight: 600; box-shadow: 0 1px 4px rgba(31, 29, 26, .12); }
+.aovgo svg { color: #3F6B48; }
+.alist { background: var(--surface); border-radius: 22px; overflow: hidden; }
+.arow { display: flex; align-items: center; gap: 8px; padding-right: 10px; border-bottom: 1px solid var(--line); }
+.arow:last-child { border-bottom: 0; }
+.amain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 8px 4px 8px 12px; border: 0; background: none; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.amain > svg:last-child { color: var(--muted); flex: none; }
+.amain .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.amain .t b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amain .t span { font-size: .85rem; color: var(--muted); }
+.athumb { flex: none; width: 44px; height: 44px; border-radius: 11px; background: var(--surface2); }
+.athumb.none { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; background: transparent; border: 1.5px dashed var(--line-strong); color: var(--muted); }
+.arow .btn.sm { flex: none; min-height: 40px; padding: 0 14px; background: var(--surface2); }
+.arow .amerge-btn { background: var(--accent-soft); color: var(--red); }
+.anew { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; background: transparent; border: 1.5px dashed var(--line-strong); }
+.asort { min-height: 48px; background: var(--surface); }
+.aempty { text-align: center; margin: 4px 0; }
+.aopts { display: flex; flex-direction: column; gap: 10px; }
+.apreview { display: block; width: 100%; height: 130px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: var(--surface2); cursor: pointer; }
+.apreview svg { display: block; width: 100%; height: 100%; }
+.aoptsub { margin: 0 2px; }
+.aoptlist { display: flex; flex-direction: column; gap: 6px; }
+.aopt > svg { flex: none; }
+.aopt.warn, .aopt.warn > svg { color: var(--danger); }
+.aopt.warn .sub { color: var(--muted); }
+.amerge { display: flex; flex-direction: column; gap: 10px; }
+.amerge p { margin: 0; }
+.amlist { border: 0; margin: 0; padding: 0; background: var(--surface2); border-radius: 16px; overflow: hidden; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ampick { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 14px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.ampick:last-child { border-bottom: 0; }
+.ampick.look { background: var(--accent-soft); }
+.ampick input { width: 20px; height: 20px; margin: 0; accent-color: var(--fg); }
+.ampick .n { display: flex; flex-direction: column; }
+.ampick .n span { font-size: .85rem; color: var(--muted); }
+.amnote[hidden] { display: none; }
+/* on the Interested map: faint shapes under the pins, a small name on each, tap for the area's card */
+.garea { border: 0; background: rgba(255, 253, 249, .88); border-radius: 999px; padding: 3px 9px; font: inherit; font-size: .75rem; font-weight: 600; box-shadow: 0 1px 3px rgba(31, 29, 26, .14); cursor: pointer; white-space: nowrap; z-index: 0; transition: opacity .2s; }
+:root[data-theme="dark"] .garea { background: rgba(30, 28, 24, .85); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .garea { background: rgba(30, 28, 24, .85); } }
+.garea.dim { opacity: .4; }
+.gmap .maplibregl-marker:has(> .gpin) { z-index: 1; }
+.gcard.acard2 .scn span { white-space: normal; }
+.gcard.acard2 .acb .ambtn { flex: 0 0 44px; padding: 0; }
+.gcard.acard2 .scall { align-self: center; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 600; font-size: .9rem; color: inherit; text-decoration: none; }
+.aviewtop { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+.gmap-areas.inline { position: static; text-decoration: none; box-shadow: none; background: var(--surface); }
+a.gmap-areas { text-decoration: none; }
+/* the editor: no Tap/Crosshair switch; press and hold shows the magnifier */
+.ae-headpad { flex: none; width: 52px; }
+.ae-label { background: var(--surface); border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; box-shadow: 0 1px 4px rgba(31, 29, 26, .15); pointer-events: none; }
+.ae-map { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.ae-loupe { position: absolute; z-index: 4; width: 120px; height: 120px; border-radius: 50%; pointer-events: none; box-shadow: 0 6px 20px rgba(31, 29, 26, .28); background: #EFEAE0; }
+.ae-loupe[hidden] { display: none; }
+.ae-loupe.snapping { box-shadow: 0 0 0 3px #3F6B48, 0 6px 20px rgba(31, 29, 26, .28); }
+/* a status card on the map (a plant's or an area's) covers the + button's corner, so the button steps aside */
+body:has(.gmap .gcard.scard:not([hidden])) .fab { opacity: 0; pointer-events: none; }
+
+/* Sandbox (test copy): a small clay label at the top; it never takes taps */
+body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); z-index: 99999;
+  background: #B4583A; color: #fff; font: 600 10px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px 4px;
+  border-radius: 0 0 7px 7px; pointer-events: none; }
