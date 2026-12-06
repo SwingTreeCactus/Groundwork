@@ -358,6 +358,8 @@
         map.touchZoomRotate.disableRotation();
         if (b && (b[1][0] - b[0][0] > 1e-5 || b[1][1] - b[0][1] > 1e-5)) map.fitBounds(b, { padding: { top: 80, bottom: 80, left: 60, right: 60 }, maxZoom: 16, duration: 0 });
         else if (b) map.jumpTo({ center: b[0], zoom: 16.5 });
+        // v2.67: nothing drawn or placed yet and no view handed over: start where you are
+        if (!b && !at.center && navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => { if (map) map.jumpTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15 }); }, () => {}, { timeout: 8000, maximumAge: 600000 });
         map.on('load', () => {
           if (!map) return;
           map.addSource('ae-pins', { type: 'geojson', data: pinsData() });

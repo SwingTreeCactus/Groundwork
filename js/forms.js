@@ -601,8 +601,11 @@
     const studyBox = h('div', null,
       field('Publication', pub),
       h('div', { class: 'two' }, field('Covered today', prog), field('Start next time', nextStart)));
+    // v2.67: for the first few visits recorded, a line on what Clean up does and what a plan is for
+    const early = ST.items().reduce((n, it) => n + it.entries.filter((e) => !e.deletedAt && e.type === 'visit' && !e.imported).length, 0) < 3;
     const noteBox = h('div', { class: 'field note-field' }, text,
       h('div', { class: 'note-tools' },
+        early && RV.ai && RV.ai.available && RV.ai.available() ? h('span', { class: 'nthint' }, 'Clean up fixes dictation slips and copies what to bring up next time below.') : null,
         cleanupButton(text, () => (study ? null : whatsNext), (av) => {
           const cur = ST.rvById(rvId); if (!cur) return;
           const patch = {};
@@ -612,7 +615,7 @@
         }),
         h('button', { class: 'link show-fields', type: 'button', onclick: (e) => { const sh = e.target.closest('.sheet'); if (sh) sh.classList.remove('writing'); } }, 'Show other fields')));
     // v2.58: no topic chips when recording a visit
-    const nextBox = h('div', null, field('Discuss next time', whatsNext)); // v2.51: no game words in the sheet
+    const nextBox = h('div', null, field('Discuss next time', whatsNext), early ? h('p', { class: 'nthint' }, 'A plan for next time makes their plant thrive.') : null); // v2.51: no game words in the sheet
     const campBox = camp ? h('label', { class: 'check', style: { marginBottom: '8px' } }, campOn, 'Part of the ' + camp.title + ' campaign') : null;
     // no study session for Potential (no real conversation yet)
     const isFirst = (S.settings.stages.find((x) => !x.closed) || {}).id === rv.stage;

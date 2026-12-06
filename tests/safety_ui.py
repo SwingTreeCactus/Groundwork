@@ -96,7 +96,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT + ' window.__RV_FORCE_IOS = 1;'); stub(ctx)
     pg = ctx.new_page(); home(pg)
     t = pg.locator('.a2hs').inner_text() if pg.locator('.a2hs').count() else ''
-    check('Add Groundwork to your Home Screen' in t and 'contacts here' not in t, 'a new user gets the card without the backup line')
+    check('First, add Groundwork to your Home Screen' in t and 'before you add anyone' in t and pg.locator('.a2hs .a2mini li').count() == 3 and 'contacts here' not in t, 'a new user gets the card without the backup line: first, and the three steps on it')
     pg.locator('.a2hs button', has_text='Show me how').click(); pg.wait_for_selector('.a2steps')
     check('Add to your Home Screen' in pg.locator('.sheet').inner_text() and pg.locator('.a2steps > li').count() == 3, 'three steps, no backup')
     pg.screenshot(path='/tmp/out/safety-steps-new.png') if os.path.isdir('/tmp/out') else None

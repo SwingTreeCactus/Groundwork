@@ -455,8 +455,11 @@
     V.setProfile(kind === 'publisher' ? { kind, track: false } : { kind });
   }
   function setupCard() {
+    // v2.67: first what the tab is for, then the one question; a way back to Getting started while it's on
     return h('section', { class: 'ccard csetup' },
-      h('h2', null, 'How do you report?'),
+      h('h2', { class: 'cswhat' }, 'Your service time and report'),
+      h('p', { class: 'cswhy' }, 'Record your time on any day in a tap or two. Days you visited someone but added no time get a ring, so nothing is missed. Your report is ready to copy at the end of the month.'),
+      h('h3', null, 'How do you report?'),
       PICKS.map(([k, l]) => h('button', { class: 'btn block', type: 'button', onclick: () => choose(k) }, l)),
       h('div', { class: 'muted small' }, 'Auxiliary pioneering? Add your months from the badge once you’ve chosen.'));
   }
@@ -577,6 +580,7 @@
     // v2.61: a tapped day opens its own page (monthCard's default)
     if (!svc.setup) {
       el.append(setupCard(), monthCard(D, m, null));
+      const pill = RV.screens && RV.screens.starterPill ? RV.screens.starterPill() : null; if (pill) el.append(pill);
       return { title: 'Calendar', el };
     }
     el.append(...[

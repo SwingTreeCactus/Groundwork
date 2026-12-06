@@ -70,9 +70,13 @@
     const later = () => { set('sessionStorage', A2HS_LATER, '1'); el.remove(); };
     const el = h('section', { class: 'card bknudge a2hs' },
       h('div', { class: 'bkn' }, h('span', { class: 'bkni', 'aria-hidden': 'true' }, icon('homescreen', 20)),
-        h('div', null, h('b', null, 'Add Groundwork to your Home Screen'),
-          h('div', { class: 'muted small' }, 'In a Safari tab, iPhone can clear Groundwork’s data if a week goes by without opening it. From the Home Screen, it stays.'))),
-      n ? h('div', { class: 'a2note' }, 'You have ' + PLURAL(n) + ' here. The Home Screen app starts empty, so back them up first and restore them there.') : null,
+        h('div', null, h('b', null, n ? 'Add Groundwork to your Home Screen' : 'First, add Groundwork to your Home Screen'),
+          h('div', { class: 'muted small' }, 'In a Safari tab, iPhone can clear Groundwork’s data if a week goes by without opening it. From the Home Screen, it stays.'
+            + (n ? '' : ' The Home Screen app starts empty, so do this before you add anyone.')))),
+      n ? h('div', { class: 'a2note' }, 'You have ' + PLURAL(n) + ' here. The Home Screen app starts empty, so back them up first and restore them there.')
+        // v2.67: with nobody yet, the three steps right on the card
+        : h('ol', { class: 'a2mini' }, [['share', 'Tap Share in Safari’s toolbar'], ['plus', 'Add to Home Screen, then Add'], ['homescreen', 'Open Groundwork from your Home Screen']]
+          .map(([ic, t], i) => h('li', null, h('span', { class: 'a2n' }, String(i + 1)), icon(ic, 17), h('span', null, t)))),
       h('div', { class: 'bknb' }, h('button', { class: 'btn primary sm', type: 'button', onclick: () => stepsSheet() }, 'Show me how'),
         h('button', { class: 'link', type: 'button', onclick: later }, 'Later')));
     if (RV.swipe) RV.swipe.dismiss(el, later);

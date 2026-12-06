@@ -652,6 +652,7 @@
   }
 
   // ---------- the empty garden (v2.27): what it will be, with a few bubbles ----------
+  const HAPPY_FLOWER = '<svg viewBox="0 0 70 84" width="70" height="84"><path d="M35 44v22" stroke="#3F6B48" stroke-width="3" stroke-linecap="round"/><path d="M35 58c-8 0-13-5-13-11 7 0 13 4 13 11zM35 54c7 0 11-5 11-10-6 0-11 4-11 10z" fill="#6E9B5E"/><g fill="#F2B544"><circle cx="35" cy="14" r="9"/><circle cx="49" cy="24" r="9"/><circle cx="44" cy="40" r="9"/><circle cx="26" cy="40" r="9"/><circle cx="21" cy="24" r="9"/></g><circle cx="35" cy="28" r="11" fill="#F7D98A"/><path d="M30.5 26.5q1.3 1.3 2.6 0M37 26.5q1.3 1.3 2.6 0M31.5 31q3.5 2.6 7 0" stroke="#7A4A1E" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="29.5" cy="30" r="1.6" fill="#EFA48B"/><circle cx="40.5" cy="30" r="1.6" fill="#EFA48B"/><path d="M22 66h26l-3 16H25z" fill="#B4583A"/><path d="M20 64h30v5H20z" fill="#C8694A"/></svg>';
   function emptyGarden(now) {
     const t = G.skyOf(now);
     const bed = h('div', { class: 'gbed gempty', style: { width: '300px', height: '40px' } });
@@ -666,10 +667,11 @@
       svgEl(skySvg(t)), seasonFall(season),
       h('div', { class: 'gground' }, tufts(season),
         stonePath(),
-        bub('b1', 'Everyone you add grows here as a plant.'),
+        // v2.67: a happy flower shows what's coming
+        h('div', { class: 'ghappyrow' }, h('span', { class: 'ghappy', 'aria-hidden': 'true' }, svgEl(HAPPY_FLOWER)), bub('b1', 'Everyone you add grows here as a plant, in a bed for their area. Soon it looks like this.')),
         h('div', { class: 'gbeds' }, h('div', { class: 'gplot' }, bed)),
-        bub('b2', 'Have conversations and it grows. Leave a plan and it thrives.'),
-        bub('b3', 'Animals visit when you have been out in service.'),
+        bub('b2', 'Each conversation grows it. A visit or a Not Home keeps it watered. Leave a plan and it thrives.'),
+        bub('b3', 'Animals visit when you’ve been out in service.'),
         h('div', { class: 'gstart' }, h('button', { class: 'btn primary', type: 'button', onclick: () => RV.forms.quickAdd() }, icon('plus', 18), 'Add your first contact'))));
   }
 
@@ -903,11 +905,11 @@
     if (starter && !(S.settings.starter || {}).garden) setTimeout(() => ST.saveSettings((s) => { s.starter = Object.assign({}, s.starter, { garden: true }); }), 0);
     const gardenTip = SC.coach('garden', 'Each plant is someone you visit. Tap the watering can or the signpost by the gate.');
     // v2.27: nobody yet: an empty garden that explains itself
-    if (!plots.length) return { title: 'My garden', immersive: G.skyOf(now), el: h('div', null, emptyGarden(now), h('button', { class: 'howbtn', type: 'button', onclick: guideSheet }, icon('help', 16), 'How your garden works'), gardenTip, starter ? SC.starterCard() : null) };
+    if (!plots.length) return { title: 'My garden', immersive: G.skyOf(now), el: h('div', null, emptyGarden(now), h('button', { class: 'howbtn', type: 'button', onclick: guideSheet }, icon('help', 16), 'How your garden works'), gardenTip, SC.starterPill ? SC.starterPill() : null) };
     // v2.38: the weekly ring, streak, tending, next milestones and collections are objects in the scene now
     return { title: 'My garden', immersive: G.skyOf(now), el: h('div', null,
       gardenScene(plots, now, earned, opt), gardenTip,
-      starter ? SC.starterCard() : null, stats) };
+      SC.starterPill ? SC.starterPill() : null, stats) };
   }
 
   // One area's plot: every plant in a row of soil, then the list.

@@ -263,9 +263,9 @@
   const potSvg = () => { const t = document.createElement('template');
     t.innerHTML = '<svg class="ipot" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#3F6B48"/><g transform="translate(50 50) scale(0.92) translate(-50 -50)"><path d="M50 39 V22" stroke="#A9D08E" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M50 30 C39 30 32 24 31 14 C42 14 50 20 50 30 Z" fill="#A9D08E"/><path d="M50 25 C61 25 68 19 69 9 C58 9 50 15 50 25 Z" fill="#CFE6B4"/><rect x="20" y="37" width="60" height="13" rx="5.5" fill="#9C4A30"/><path d="M24.5 48 H75.5 L69.8 85 Q69 89.5 64.5 89.5 H35.5 Q31 89.5 30.2 85 Z" fill="#B4583A"/><path d="M35 64 Q38.5 59 42 64" stroke="#1F1D1A" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M58 64 Q61.5 59 65 64" stroke="#1F1D1A" stroke-width="3.6" stroke-linecap="round" fill="none"/><path d="M43.5 72 Q50 78 56.5 72" stroke="#1F1D1A" stroke-width="3.6" stroke-linecap="round" fill="none"/><circle cx="32" cy="71" r="3.4" fill="#D9775B"/><circle cx="68" cy="71" r="3.4" fill="#D9775B"/></g></svg>';
     return t.content.firstChild; };
-  const INTRO_LINES = [['sprout', 'Everyone you talk with grows as a plant. Your visits keep it watered.'],
-    ['note', 'Your conversation topics are ready for the day.'],
-    ['lock', 'Your records stay private on your phone, and can be backed up to your own Google Drive.']];
+  // v2.67: a promise in two lines; the garden explains growing and watering, Getting started the backup
+  const INTRO_LINES = [['sprout', 'Everyone you talk with grows as a plant in your garden.'],
+    ['lock', 'Your records stay private on this phone.']];
   const INTRO_HEAD = 'A garden that keeps your return visits from falling through the cracks.';
   function introCard(foldable) {
     let folded = false;
@@ -283,29 +283,70 @@
     draw();
     return el;
   }
-  function starterCard() {
+  // v2.67: four steps, areas first (optional); done steps say what was done. opts.keys shows only those steps
+  // (Interested shows areas and contacts) and opts.bare leaves out the heading and the skip link.
+  const lw = () => lbl('neighborhood').toLowerCase();
+  const STARTER_HINT = {
+    areas: () => 'Areas group the people you visit by neighborhood, so when you’re out you can see who lives near each other. Draw each neighborhood on the map, and anyone you add inside it joins it.',
+    contact: () => 'Add someone you talked with, or bring everyone over from another app.',
+    topics: () => 'The nine tracts are on. Switch on any other topics you use.',
+    drive: () => 'Keeps a copy if anything happens to this phone. It backs up on its own after that.',
+  };
+  function starterSub(x) {
+    if (!x.done) return '';
+    if (x.key === 'areas') return x.skipped ? 'Skipped · set them up any time from Edit ' + lw() + 's' : x.n + ' ' + lw() + (x.n === 1 ? '' : 's') + ' · change them any time from Edit ' + lw() + 's';
+    if (x.key === 'contact') return x.n + (x.n === 1 ? ' contact' : ' contacts');
+    return '';
+  }
+  function starterCard(opts) {
+    opts = opts || {};
     const G = RV.garden;
     const r = G.starterSteps(ST.items(), S.settings, !!(RV.drive && RV.drive.status().connected));
+    const steps = opts.keys ? r.steps.filter((x) => opts.keys.includes(x.key)) : r.steps;
+    const cur = opts.keys ? steps.find((x) => !x.done) : r.current;
+    const skipAreas = () => ST.saveSettings((s) => { s.starter = Object.assign({}, s.starter, { areasSkip: true }); });
     const go = {
+      areas: () => { if (RV.areasPage) RV.areasPage.draw(''); else location.hash = '#/areas'; },
       contact: () => F.quickAdd(),
       topics: () => { location.hash = '#/settings/lib/topic'; },
       drive: () => { if (RV.drive && RV.drive.configured && RV.drive.configured()) RV.drive.connect(); else location.hash = '#/settings/data'; },
     };
-    const hint = { contact: 'The people you’ll go back to. Add them one by one, or bring them in below.', topics: 'The nine tracts are on. Switch on any other topics you use.', drive: 'Your records live on this phone. A Drive backup keeps them safe.' };
-    const btnText = { contact: 'Add a contact', topics: 'Choose topics', drive: 'Back up' };
+    const open = { areas: () => { location.hash = '#/areas'; } };
+    const btnText = { areas: ['Draw ' + lw() + 's', 'shape'], contact: ['Add a contact', 'plus'], topics: ['Choose topics', 'note'], drive: ['Back up to Google Drive', 'cloud'] };
+    const list = h('ol', { class: 'stlist' }, steps.map((x) => {
+      const isCur = cur && cur.key === x.key;
+      const mark = h('span', { class: 'stck', 'aria-hidden': 'true' }, x.done ? icon('check', 14) : null);
+      const sub = starterSub(x);
+      const label = h('div', { class: 'stl' }, x.label, x.done ? h('span', { class: 'sr-only' }, ', done') : null);
+      // every step opens its own workflow, in any order; it ticks only when it is actually done (or skipped)
+      if (isCur) return h('li', { class: 'st cur', 'data-step': x.key }, mark, h('div', { class: 'stmain' }, label, h('div', { class: 'sthint' }, STARTER_HINT[x.key]()),
+        h('div', { class: 'stacts' }, h('button', { class: 'btn primary sm', type: 'button', onclick: go[x.key] }, icon(btnText[x.key][1], 16), btnText[x.key][0]),
+          x.key === 'areas' ? h('button', { class: 'link stlater', type: 'button', onclick: skipAreas }, 'Skip for now') : null),
+        x.key === 'contact' ? importRows() : null));
+      return h('li', { class: 'st' + (x.done ? ' done' : ''), 'data-step': x.key }, h('button', { class: 'sttap', type: 'button', onclick: (x.done && open[x.key]) || go[x.key] }, mark,
+        h('div', { class: 'stmain' }, label, sub ? h('div', { class: 'stsub' }, sub) : null), icon('right', 16)));
+    }));
+    if (opts.bare) return list;
     return h('section', { class: 'card starter' },
-      h('div', { class: 'sthead' }, h('h2', null, 'Getting started'), h('span', { class: 'muted small' }, r.done + ' of ' + r.steps.length)),
-      h('ol', { class: 'stlist' }, r.steps.map((x) => {
-        const cur = r.current && r.current.key === x.key;
-        const mark = h('span', { class: 'stck', 'aria-hidden': 'true' }, x.done ? icon('check', 14) : null);
-        const label = h('div', { class: 'stl' }, x.label, x.done ? h('span', { class: 'sr-only' }, ', done') : null);
-        // v2.50.1: every step opens its own workflow, in any order; it ticks only when it is actually done
-        if (cur) return h('li', { class: 'st cur' }, mark, h('div', { class: 'stmain' }, label, h('div', { class: 'muted small' }, hint[x.key]),
-          h('button', { class: 'btn primary sm', type: 'button', onclick: go[x.key] }, btnText[x.key])));
-        return h('li', { class: 'st' + (x.done ? ' done' : '') }, h('button', { class: 'sttap', type: 'button', onclick: go[x.key] }, mark, h('div', { class: 'stmain' }, label), icon('right', 16)));
-      })),
-      !r.steps[0].done ? importRows() : null,
+      h('div', { class: 'sthead' }, h('h2', null, 'Getting started'), h('span', { class: 'muted small' }, r.done + ' of ' + r.steps.length + ' done')),
+      list,
       h('button', { class: 'link stskip', type: 'button', onclick: () => ST.saveSettings((s) => { s.starter = Object.assign({}, s.starter, { state: 'off' }); }) }, 'Skip getting started'));
+  }
+  // v2.67: on the other tabs while Getting started is on, a small way back to it
+  function starterPill() {
+    if (!RV.garden || !RV.garden.starterOn(S.settings)) return null;
+    const r = RV.garden.starterSteps(ST.items(), S.settings, !!(RV.drive && RV.drive.status().connected));
+    return h('a', { class: 'stpill', href: '#/home' }, 'Getting started · ' + r.done + ' of ' + r.steps.length + ' done', icon('right', 14));
+  }
+  // v2.67: once, when Getting started is finished (the bluebird's arrival is announced in the garden)
+  function setUpCard() {
+    const st = S.settings.starter || {};
+    if (st.state !== 'done' || st.setupSeen) return null;
+    const gone = () => ST.saveSettings((s) => { s.starter = Object.assign({}, s.starter, { setupSeen: true }); });
+    const el = h('section', { class: 'card setup-done' }, icon('check', 20), h('span', null, h('b', null, 'You’re set up.')),
+      h('button', { class: 'gx', type: 'button', 'aria-label': 'Close', onclick: () => { el.remove(); gone(); } }, icon('x', 16)));
+    if (RV.swipe) RV.swipe.dismiss(el, () => { el.remove(); gone(); });
+    return el;
   }
 
   // v2.39: Home is Today: who to see, one list grouped by area. Areas with thirsty plants come first; in each,
@@ -393,6 +434,7 @@
     const count = h('span', { class: 'tcount' }, '1/' + list.length);
     const dots = h('div', { class: 'tdots', 'aria-hidden': 'true' }, list.slice(0, 12).map((_, i) => h('i', { class: i ? '' : 'on' })));
     const car = h('div', { class: 'tcar' }, list.map((x) => topicCard(x)));
+    const ctip = coach('carousel', 'Topics ready for your day. Swipe through, tap a scripture to open it in JW Library, and × to take one off. The question at the foot leads to the next part.');
     car.querySelectorAll('.tsprout').forEach((e) => { e.innerHTML = SPROUT; });
     // the counter and dots follow the card in view
     let raf = 0;
@@ -412,7 +454,7 @@
     if (start) requestAnimationFrame(() => { const c = car.children[Math.min(start, list.length - 1)]; if (c) car.scrollLeft = c.offsetLeft - car.firstElementChild.offsetLeft; });
     return h('section', { class: 'sec conv' },
       h('div', { class: 'sec-head' }, h('h2', null, 'Conversations', count), view),
-      car, list.length > 1 ? dots : null);
+      ctip, car, list.length > 1 ? dots : null);
   }
   // every topic in play, for a quick scan: by theme or by series, with search; a tap goes to it
   function viewAll(list) {
@@ -504,7 +546,7 @@
         h('button', { class: 'tladd', type: 'button', onclick: () => todayAddSheet() }, icon('plus', 16), 'Add')),
       note,
       // v2.52.1: one way to add (+ Add in the heading), empty or not
-      rows.length ? body : h('div', { class: 'tlempty' }, h('div', { class: 'muted small' }, 'Add people you want to see today.')));
+      rows.length ? body : h('div', { class: 'tlempty' }, h('div', { class: 'muted small' }, 'Who do you mean to see today? Add them here and they tick off as you visit. Anyone you schedule for today on their page joins on their own. The list starts fresh each morning.')));
   }
   // Drag a row by its grip to reorder (touch and mouse). Calls done(ids) with the new order.
   function dragSort(box, done) {
@@ -613,7 +655,10 @@
       // v2.40: the campaign, then Conversations, If you see them and a line to Contacts; Schedule a campaign at the foot
       el: (() => { const camp = campaignBar(), planOnly = camp && camp.classList.contains('plan-camp');
         const a2hs = RV.safety ? RV.safety.homeScreenCard() : null; // v2.63: in an iPhone browser tab, move to the Home Screen first
-        return h('div', { class: 'home' }, a2hs, intro, planOnly ? null : camp, welcome, conversations(), hasPeople && !a2hs ? backupCard(d) : null, hasPeople ? todayCard(d) : null, hasPeople ? couldVisit(d) : null, planOnly ? camp : null); })(),
+        // v2.67: in a Safari tab with nobody yet, Getting started waits for the Home Screen app (it starts empty)
+        const wel = a2hs && starter && noPeople ? h('section', { class: 'card stlater-line' }, h('span', null, h('b', null, 'Getting started'), ' carries on in the Home Screen app.')) : welcome;
+        // v2.67: the backup card waits while Getting started is on (its last step is the backup)
+        return h('div', { class: 'home' }, a2hs, intro, setUpCard(), planOnly ? null : camp, wel, conversations(), hasPeople && !a2hs && !starter ? backupCard(d) : null, hasPeople ? todayCard(d) : null, hasPeople ? couldVisit(d) : null, planOnly ? camp : null); })(),
     };
   }
 
@@ -787,7 +832,8 @@
       const showMap = view === 'map' && mapOk() && live.length > 0;
       const cur = !live.length ? 'list' : showMap ? 'map' : view === 'list' ? 'list' : 'folders';
       const opts = (mapOk() ? [['map', 'Map']] : []).concat([['folders', lbl('neighborhood') + 's'], ['list', 'List']]);
-      metaEl.replaceChildren(h('div', { class: 'seg2 vswitch' }, opts.map(([v, label]) =>
+      // v2.67: with nobody yet there's nothing to switch between, so no Map / Areas / List
+      if (!live.length) metaEl.replaceChildren(); else metaEl.replaceChildren(h('div', { class: 'seg2 vswitch' }, opts.map(([v, label]) =>
         h('button', { type: 'button', class: v === cur ? 'on' : '', 'aria-pressed': String(v === cur), onclick: () => { if (v === cur) return; view = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignore */ } refresh(); } }, label))));
       // Map: everyone's plant where they live
       if (showMap) {
@@ -796,8 +842,10 @@
       }
       dropMap();
       if (!live.length) {
-        listBox.replaceChildren(h('section', { class: 'card welcome' }, h('b', null, 'No contacts yet'), h('div', { class: 'muted small' }, 'Everyone you add appears here, A to Z.'),
-          h('button', { class: 'btn primary', type: 'button', onclick: () => F.quickAdd() }, icon('plus', 18), 'Add a contact'), importRows()));
+        // v2.67: what the tab is, then Getting started's first two steps (areas first, so contacts land in the right one)
+        listBox.replaceChildren(h('section', { class: 'card welcome nobody' }, h('h2', null, 'Nobody here yet'),
+          h('p', { class: 'nbwhat' }, 'Everyone you talk with lives here: on a map, by area, and A to Z.'),
+          starterCard({ keys: ['areas', 'contact'], bare: true })));
         return;
       }
       if (cur === 'list') { listBox.replaceChildren(azList(live)); return; }
@@ -1126,9 +1174,13 @@
     const tip = !closed ? (() => {
       // v2.50.1: taught here, on the contact, one tip at a time, each until Got it
       const t = S.settings.tips || {};
-      if (!t.visit) return coach('visit', 'This is ' + first + '’s plant. After a conversation, tap ' + lbl('recordVisit') + '. Add a plan under Discuss next time and it thrives.');
-      if (!t.nh) return coach('nh', 'Nobody home? Tap ' + lbl('notHome') + '. Knocking counts toward your week.');
-      return null; })() : null;
+      // v2.67: one tip for both buttons and the plan, with what the stages mean
+      if (t.visit) return null;
+      const c = coach('visit', h('span', null, h('b', null, 'Back at ' + first + '’s door?'), ' After you talk, tap ' + lbl('recordVisit') + '. Nobody home? Tap ' + lbl('notHome') + '. Leave a note for next time and their plant thrives.'));
+      if (!c) return null;
+      const sh = L.shownStages(S.settings).map((x) => x.name);
+      return h('div', { class: 'tipwrap' }, c, h('p', { class: 'stagehint' }, sh[0] + ': try again · ' + (sh[1] || 'RV') + ': you’ve talked · ' + (sh[2] || 'Bible Study') + ': studying. Tap the stage under the name to change it.'));
+    })() : null;
     if (cue) bumpCue();
     // v2.62: an address edited offline is checked once there's signal; a far pin found then asks here
     if (!closed && rv.addrCheck && RV.recheck && navigator.onLine !== false) setTimeout(() => RV.recheck.addressChanged(rv.id, {}), 0);
@@ -1143,7 +1195,8 @@
       const whenEl = nx.state === 'passed'
         ? h('div', { class: 'nxw' }, h('span', { class: 'nxd was' }, 'Was ' + U.fmtDate(nx.date)), h('button', { class: 'btn sm', type: 'button', onclick: openSheet }, 'Reschedule'))
         : nx.state === 'none'
-          ? h('div', { class: 'nxw' }, h('span', { class: 'nxd none' }, 'Not scheduled'), h('button', { class: 'add1v', type: 'button', onclick: openSheet }, '+ Schedule'))
+          ? h('div', { class: 'nxw' }, h('span', { class: 'nxd none' }, 'Not scheduled'), h('button', { class: 'add1v', type: 'button', onclick: openSheet }, '+ Schedule'),
+            !(S.settings.tips || {}).visit ? h('span', { class: 'nxhint' }, 'Pick a day and they join Today’s list that morning.') : null)
           : h('button', { class: 'nxw', type: 'button', 'aria-label': 'Next visit: ' + RV.next.whenText(nx.date, nx.time), onclick: openSheet },
             h('span', { class: 'nxd' }, RV.next.whenText(nx.date, nx.time), sub.length ? h('small', null, icon('bell', 12), sub.join(' · ')) : null), icon('right', 16));
       // a study: the publication and the lesson; someone who has studied but isn't in the study stage keeps Discuss too
@@ -1323,5 +1376,5 @@
     if (host) { host.scrollIntoView({ block: 'center' }); inlineEdit(host, { value: rv.phone || '', type: 'tel', label: 'Phone', placeholder: 'Phone number', onSave: (v) => ST.updateRv(rv.id, { phone: v }) }); }
   }
 
-  RV.screens = { inline, playFill, coach, starterCard, introCard, planSheet, todayAddSheet, home, today, list, detail, libSheet, topicView, refChips, themeName, linkify, todayTopics, nextInSeries, seriesOfItem, goToTopic, campaignSheet, rvRow, gardenOn, gstate, plantOf };
+  RV.screens = { inline, playFill, coach, starterCard, starterPill, introCard, planSheet, todayAddSheet, home, today, list, detail, libSheet, topicView, refChips, themeName, linkify, todayTopics, nextInSeries, seriesOfItem, goToTopic, campaignSheet, rvRow, gardenOn, gstate, plantOf };
 })(window);

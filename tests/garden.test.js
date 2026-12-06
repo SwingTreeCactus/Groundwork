@@ -494,4 +494,16 @@ test('study track (v2.37): one study puts any RV plant on it; three in all grow 
   assert.equal(G.progress(rv({ stage: 'yet' }), [v(r, 9, { study: true })], S, NOW).kind, 'first'); // Potential unchanged
 });
 
+test('v2.67: Getting started has four steps, areas first; Skip for now or a shape ticks it', () => {
+  const items = [];
+  let r = G.starterSteps(items, { starter: { state: 'on' } }, false);
+  assert.deepEqual(r.steps.map((x) => x.key), ['areas', 'contact', 'topics', 'drive']);
+  assert.equal(r.current.key, 'areas');
+  r = G.starterSteps(items, { starter: { state: 'on', areasSkip: true } }, false);
+  assert.ok(r.steps[0].done && r.steps[0].skipped);
+  assert.equal(r.current.key, 'contact');
+  r = G.starterSteps(items, { starter: { state: 'on' }, areaShapes: [{ id: 'a', area: 'X', pts: [] }] }, false);
+  assert.ok(r.steps[0].done && !r.steps[0].skipped && r.steps[0].n === 1);
+});
+
 console.log('\n' + passed + ' passed' + (process.exitCode ? ', with failures' : ''));

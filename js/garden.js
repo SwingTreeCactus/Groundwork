@@ -526,8 +526,11 @@
   function starterSteps(items, settings, driveOn) {
     const live = items.filter((it) => !it.rv.deletedAt);
     const st = settings.starter || {};
+    // v2.67: areas first (optional: Skip for now counts it done), so contacts brought in land in the right one
+    const shapes = Array.isArray(settings.areaShapes) ? settings.areaShapes.length : 0;
     const steps = [
-      { key: 'contact', label: 'Add your contacts', done: live.length > 0 },
+      { key: 'areas', label: 'Set up your areas', done: shapes > 0 || !!st.areasSkip, skipped: !shapes && !!st.areasSkip, n: shapes },
+      { key: 'contact', label: 'Add your contacts', done: live.length > 0, n: live.length },
       { key: 'topics', label: 'Choose your conversation topics', done: !!st.topics },
       { key: 'drive', label: 'Back up to Google Drive', done: !!driveOn },
     ];

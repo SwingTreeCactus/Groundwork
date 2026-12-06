@@ -2755,3 +2755,40 @@ body:has(.gmap .gcard.scard:not([hidden])) .fab { opacity: 0; pointer-events: no
 body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); z-index: 99999;
   background: #B4583A; color: #fff; font: 600 10px/1 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; padding: 3px 9px 4px;
   border-radius: 0 0 7px 7px; pointer-events: none; }
+
+/* v2.67: first-run tutorials that fit together. Getting started's four steps, the empty tabs, the contact and visit hints */
+.st .sthint { font-size: .9rem; color: var(--muted); line-height: 1.45; }
+.st .stacts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.st .stacts .btn { display: inline-flex; align-items: center; gap: 6px; }
+.st .stlater { min-height: 44px; padding: 0 8px; }
+.st .stsub { font-size: .82rem; color: var(--muted); font-weight: 400; }
+.st .bring2 { margin-top: 4px; }
+.stpill { align-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 12px auto; padding: 0 14px; border-radius: 999px;
+  background: var(--mead); color: var(--fg); font-size: .82rem; font-weight: 600; text-decoration: none; width: fit-content; }
+.home > .stpill, .cal .stpill { display: flex; }
+.card.setup-done { display: flex; align-items: center; gap: 10px; background: var(--mead); padding: 10px 8px 10px 14px; }
+.card.setup-done > span { flex: 1; }
+.card.setup-done .gx { width: 40px; height: 40px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.card.stlater-line { font-size: .92rem; color: var(--muted); }
+.card.welcome.nobody h2 { margin: 0; font-size: 1.2rem; }
+.card.welcome.nobody .nbwhat { margin: 2px 0 8px; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+.a2mini { list-style: none; margin: 10px 0 4px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.a2mini li { display: flex; align-items: center; gap: 10px; font-size: .9rem; }
+.a2mini .a2n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); font-size: .75rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.tipwrap .coach { margin-bottom: 4px; }
+.tipwrap .stagehint { margin: 0 0 6px; font-size: .8rem; color: var(--muted); line-height: 1.4; }
+.nxw .nxhint { flex-basis: 100%; font-size: .8rem; color: var(--muted); }
+.nxw { flex-wrap: wrap; }
+.nthint { font-size: .8rem; color: var(--muted); line-height: 1.35; margin: 4px 0 0; }
+.note-tools .nthint { order: 1; flex: 1; margin: 0; }
+.note-tools .show-fields { order: 2; }
+.ghappyrow { display: flex; align-items: flex-end; gap: 6px; margin: 0 0 92px; position: relative; z-index: 40; }
+.ghappyrow .gbub.b1 { margin: 0 0 0 auto; }
+.ghappy svg { display: block; width: 70px; height: 84px; filter: drop-shadow(0 3px 6px rgba(31, 29, 26, .18)); }
+.csetup .cswhat { margin-bottom: 4px; }
+.csetup .cswhy { margin: 0 0 12px; font-size: .92rem; color: var(--muted); line-height: 1.45; }
+.csetup h3 { margin: 0 0 8px; font-size: 1rem; }
+/* v2.67: buttons styled as links look like links everywhere (they showed as grey boxes in tips) */
+:where(button.link) { background: none; border: 0; padding: 6px 4px; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.coach .link { text-decoration: none; color: var(--green-t); padding: 2px 4px; }
+.st .stlater { color: var(--muted); font-size: .9rem; }
