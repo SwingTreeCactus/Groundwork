@@ -62,7 +62,7 @@ Read this first in a new chat, then claude/design-doc.md (the design log's curre
 - App: `RV.config.aiProxy` = https://groundwork-ai.swingtreecactus.workers.dev. `RV.ai.available()` = own key or proxy; own key wins (`RV.ai.shared()` false). Settings › Note cleanup shows "Included with Groundwork", model choice, and the own key under a "Use your own API key" details row.
 - Console check from mygroundwork.app: `fetch('https://groundwork-ai.swingtreecactus.workers.dev/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-groundwork-install':'test0000test0000'},body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:20,messages:[{role:'user',content:'Reply with OK.'}]})}).then(r=>r.json()).then(console.log)`.
 
-## Tests (all passing at v2.65.2)
+## Tests (all passing at v2.65.2 on main and v2.66.0 on the Sandbox)
 - `timeout 900 python3 -I tests/smoke.py /tmp/out/shots` (383; needs /tmp/out to exist)
 - `python3 -I tests/screens.py . /tmp/out/scr` (71)
 - `python3 -I tests/drive_folder.py` (37; occasionally flaky, rerun), `python3 -I tests/ai_cleanup.py` (61; its Clean up checks are occasionally flaky, on v2.62.0 too: rerun)
@@ -71,7 +71,7 @@ Read this first in a new chat, then claude/design-doc.md (the design log's curre
 - `node tests/reminders.test.mjs` (7), `node tests/reminders-app.test.js` (4), `python3 -I tests/reminders_ui.py` (16)
 - `node tests/service.test.js` (20), `python3 -I tests/calendar_ui.py [shots dir]` (46), `python3 -I tests/year_ui.py [shots dir]` (48), `python3 -I tests/swipe_ui.py [shots dir]` (29), `python3 -I tests/away_ui.py [shots dir]` (21), `node tests/stats.test.mjs` (7; uses Node's built-in SQLite), `python3 -I tests/stats_ui.py` (14)
 - `node tests/safety.test.js` (5), `python3 -I tests/safety_ui.py` (31)
-- `node tests/garden.test.js` (45), `node tests/logic.test.js` (50), `node tests/worker.test.mjs` (6), `node tests/ai-proxy.test.mjs` (8), `node tests/notes.test.js` (7), `node tests/topics.test.js` (7), `node tests/handoff.test.js` (8), `node tests/ww.test.js` (7), `node tests/areas.test.js` (8 at v2.66.0); Sandbox only: `python3 -I tests/land_ui.py [shots dir]` (23), `node tests/land.test.js` (7), `python3 -I tests/notes_import.py` (39)
+- `node tests/garden.test.js` (45), `node tests/logic.test.js` (50), `node tests/worker.test.mjs` (6), `node tests/ai-proxy.test.mjs` (8), `node tests/notes.test.js` (7), `node tests/topics.test.js` (7), `node tests/handoff.test.js` (8), `node tests/ww.test.js` (7), `node tests/areas.test.js` (8 at v2.66.0), `python3 -I tests/notes_import.py` (39); Sandbox only: `python3 -I tests/land_ui.py [shots dir]` (23), `node tests/land.test.js` (7)
 - Gotchas:
   - Growth and reveal moments wait for a tap (v2.37); browser tests use `through_moment` (smoke) or click `.grow-ov` / `.evo-ov` (the evolution reveal, v2.38).
   - Contacts opens on the map (v2.38): every browser test stubs openfreemap tiles and nominatim at context level, or the run logs network errors.
