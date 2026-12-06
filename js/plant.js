@@ -290,9 +290,9 @@
 .evo-chip span{font-size:24px;font-weight:700;animation:pl-chip .5s cubic-bezier(.3,1.4,.5,1) both}
 .evo-chip .gsub{font-size:15px;font-weight:500;color:var(--muted);animation:pl-chip .5s .15s cubic-bezier(.3,1.4,.5,1) both}
 .evo-ov.named .evo-stage .pl{animation:pl-chip .6s cubic-bezier(.3,1.3,.5,1) both}
-.evo-ov .ghint{position:absolute;left:0;right:0;bottom:calc(48px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;color:var(--muted);opacity:0;transition:opacity .6s}
+.evo-ov .ghint{position:absolute;left:0;right:0;bottom:calc(48px + var(--sab,0px));text-align:center;font-size:14px;color:var(--muted);opacity:0;transition:opacity .6s}
 .evo-ov .ghint.on{opacity:1}
-.grow-ov .ghint{position:absolute;left:0;right:0;bottom:calc(48px + env(safe-area-inset-bottom,0px));text-align:center;font-size:14px;color:var(--muted);opacity:0;transition:opacity .6s}
+.grow-ov .ghint{position:absolute;left:0;right:0;bottom:calc(48px + var(--sab,0px));text-align:center;font-size:14px;color:var(--muted);opacity:0;transition:opacity .6s}
 .grow-ov .ghint.on{opacity:1}
 .grow-ov .gchip{min-height:36px;display:flex;flex-direction:column;align-items:center;gap:8px}
 .grow-ov .gchip .gsub{font-size:15px;font-weight:500;color:var(--muted);animation:pl-chip .5s .15s cubic-bezier(.3,1.4,.5,1) both}

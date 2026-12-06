@@ -302,6 +302,7 @@
     const calendarCards = () => { if (!RV.calendar) return; if (RV.calendar.maybeNews()) return; if (RV.review && RV.review.maybe()) return; RV.calendar.maybeLookBack(); };
     setTimeout(calendarCards, 1400);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(calendarCards, 1400); });
+    if (/Android/.test(navigator.userAgent)) document.documentElement.classList.add('android'); // v2.67: caps the bottom inset (css --sab)
     // the sandbox (test copy) says so: a label at the top, its own tab and Home Screen name
     if (RV.config.sandbox) {
       document.body.classList.add('sandbox');
