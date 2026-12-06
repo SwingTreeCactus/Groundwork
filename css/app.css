@@ -2762,7 +2762,7 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
 .st .bring2 { margin-top: 4px; }
 .stpill { align-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 12px auto; padding: 0 14px; border-radius: 999px;
   background: var(--mead); color: var(--fg); font-size: .82rem; font-weight: 600; text-decoration: none; width: fit-content; }
-.home > .stpill, .cal .stpill { display: flex; }
+.stpill { display: flex; }
 .card.setup-done { display: flex; align-items: center; gap: 10px; background: var(--mead); padding: 10px 8px 10px 14px; }
 .card.setup-done > span { flex: 1; }
 .card.setup-done .gx { width: 40px; height: 40px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
@@ -2791,5 +2791,6 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
 .st .stlater { color: var(--muted); font-size: .9rem; }
 .gstart { flex-wrap: wrap; gap: 10px; }
 .gstart .grestore { background: var(--surface); }
-.gstart { flex-wrap: nowrap; padding-left: 12px; padding-right: 12px; }
-.gstart .btn { padding-left: 16px; padding-right: 16px; white-space: nowrap; }
+/* the two first buttons stack, the same width, so large text never pushes them off the screen */
+.gstart { flex-direction: column; align-items: center; flex-wrap: nowrap; padding-left: 16px; padding-right: 16px; }
+.gstart .btn { width: 100%; max-width: 320px; justify-content: center; white-space: normal; text-align: center; }
