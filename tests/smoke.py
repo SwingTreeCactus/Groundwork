@@ -1024,6 +1024,11 @@ with sync_playwright() as p:
     check(opened and page.locator('.gvis').count() >= 1 and ev('location.hash') == '#/insights', 'See it in your garden goes to it and opens its card')
     check(ev('RV.garden.unseenHere(RV.store.S.settings.visitorsHere).length') < ev('Object.keys(RV.store.S.settings.visitorsHere).length'), 'the announced visitor counts as seen')
     check(ev('RV.gardenRecap.visitor()') is False or page.locator('.vann').count() <= 1, 'it is announced only once')
+    # v2.65.3: an animal that has been before comes in quietly (no moment), just shows in the garden
+    ev("document.querySelectorAll('.vann').forEach(e => e.remove())")
+    ev("RV.store.saveSettings(s => { s.visitorsHere = {}; })"); time.sleep(0.2)
+    check(ev('RV.gardenRecap.visitor()') is False and page.locator('.vann').count() == 0, 'v2.65.3: a returning visitor gets no pop-up')
+    check(ev('Object.keys(RV.store.S.settings.visitorsHere || {}).length') >= 1, 'v2.65.3: it still comes to the garden')
     page.keyboard.press('Escape'); ev("document.querySelectorAll('.vann').forEach(e => e.remove())")
     ev("window.__RV_SURPRISE = 0"); ev("RV.store.saveSettings(s => { s.visitorsHere = {}; })")
     page.click('.o-guide', force=True); page.click('.sheet .ctile.ms'); page.wait_for_selector('.exgrid')
@@ -1088,15 +1093,12 @@ with sync_playwright() as p:
     page.click('.vswitch button:has-text("Areas")'); page.wait_for_selector('.acard')
     check(page.locator('.gmap').count() == 0, 'Areas instead of the map')
     page.unroute('https://tiles.openfreemap.org/**'); page.unroute('https://nominatim.openstreetmap.org/search**')
-    # week's-end recap: once, after the week ends
-    ev('''() => RV.store.saveSettings(s => { s.gardenSince = new Date(Date.now() - 30*864e5).toISOString(); s.recapSeen = null; })''')
+    # v2.65.3: no weekly recap
+    ev('''() => RV.store.saveSettings(s => { s.gardenSince = new Date(Date.now() - 30*864e5).toISOString(); s.roundSeen = new Date().toISOString(); })''')
     page.goto(URL + '#/home'); page.wait_for_selector('.home')
-    ev('() => RV.gardenRecap.maybeShow()'); page.wait_for_selector('.recap'); time.sleep(0.7); shot('35-recap')
-    check(page.locator('.recap h1').inner_text() == 'Your week' and page.locator('.recap .rring').count() == 0 and 'still thirsty' not in page.locator('.recap').inner_text() and 'with visits recorded' in page.locator('.recap').inner_text(), 'v2.51: the recap shows what was done (weeks with visits recorded), no ring and nothing left')
-    seen = ev('RV.store.S.settings.recapSeen')
-    page.click('.recap button:has-text("See the garden")'); page.wait_for_selector('.gscene')
-    ev('() => RV.gardenRecap.maybeShow()'); time.sleep(0.3)
-    check(seen and page.locator('.recap').count() == 0, 'recap shows only once per week (%s)' % seen)
+    ev("document.querySelectorAll('.vann, .recap').forEach(e => e.remove())"); ev('() => RV.gardenRecap.maybeShow()'); time.sleep(0.4)
+    check(page.locator('.recap[aria-label="Your week"]').count() == 0 and ev('typeof RV.garden.recap') == 'undefined', 'v2.65.3: the weekly recap is gone')
+    ev("document.querySelectorAll('.vann').forEach(e => e.remove())")
     # garden off: plain rows
     page.goto(URL + '#/settings/display'); page.wait_for_selector('.switchrow:has-text("Garden")')
     page.click('.switchrow:has-text("Garden") .switch'); time.sleep(0.2)

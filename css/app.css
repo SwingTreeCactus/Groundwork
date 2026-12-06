@@ -1086,7 +1086,7 @@ button.link-quiet { background: none; border: 0; font: inherit; color: var(--mut
 .gsign i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); } .gsign i.due { background: var(--red); }
 .gfly { position: absolute; width: 16px; height: 14px; z-index: 30; pointer-events: none; animation: g-flit 6s ease-in-out infinite; }
 .gfly .w { transform-box: fill-box; transform-origin: center; animation: g-flap .35s ease-in-out infinite; }
-.gfly .f1, .rfly .f1 { fill: #E8B634; } .gfly .f2, .rfly .f2 { fill: #D9772E; } .gfly .fb, .rfly .fb { fill: #3D3A44; }
+.gfly .f1 { fill: #E8B634; } .gfly .f2 { fill: #D9772E; } .gfly .fb { fill: #3D3A44; }
 @keyframes g-flit { 0% { transform: translate(0, 0); } 25% { transform: translate(10px, -8px); } 50% { transform: translate(18px, 0); } 75% { transform: translate(8px, 6px); } 100% { transform: translate(0, 0); } }
 @keyframes g-flap { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.25); } }
 .gbird { position: absolute; width: 20px; height: 15px; z-index: 30; pointer-events: none; }
@@ -1096,7 +1096,7 @@ button.link-quiet { background: none; border: 0; font: inherit; color: var(--mut
 .gcard .gct { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gcard .gct b { font-size: 1rem; } .gcard .gct > span { font-size: .85rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .gsky .cloud, .gsky .stars circle, .gfly, .gfly .w { animation: none; } }
-/* week's-end recap */
+/* recap screen (the round; v2.65.3: the weekly recap is gone) */
 .recap { position: fixed; inset: 0; z-index: 85; background: var(--bg); overflow-y: auto; }
 .recap .rin { min-height: 100%; box-sizing: border-box; max-width: 520px; margin: 0 auto; padding: 24px 16px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
 .recap .rdate { color: var(--muted); font-size: .9rem; padding: 8px 4px 0; }
@@ -1106,7 +1106,6 @@ button.link-quiet { background: none; border: 0; font: inherit; color: var(--mut
 .recap .rcard.new { background: var(--accent-soft); }
 .recap .rcard b { font-size: 1.1rem; }
 .recap h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
-.recap .rring .rbg { stroke: var(--accent-soft); } .recap .rring .rfg, .recap .rring .rck { stroke: var(--red); }
 .recap .rgrew { display: flex; align-items: flex-end; gap: 10px; }
 .recap .rgrew .pair { display: flex; align-items: flex-end; gap: 2px; } .recap .rgrew .pair .icon { color: var(--red); margin-bottom: 16px; }
 .recap .rgrew b { font-size: .98rem; }
@@ -1116,10 +1115,8 @@ button.link-quiet { background: none; border: 0; font: inherit; color: var(--mut
 .recap .rppl a { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 60px; color: inherit; text-decoration: none; font-size: .82rem; }
 .recap .rppl a span { max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recap .acc { color: var(--red); font-weight: 600; font-size: .85rem; }
-.recap .rtwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .recap .n { font-family: var(--font-dot); font-weight: 700; font-size: 2rem; line-height: 1; }
 .recap .n.acc { font-size: 2rem; }
-.recap .rfly { width: 30px; height: 26px; }
 .recap .grow1 { flex: 1; }
 .recap .ract { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .recap .ract .btn { justify-content: center; min-height: 52px; }

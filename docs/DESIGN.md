@@ -29,3 +29,10 @@ Mark (2026-12-06): review the tutorials on every tab so they fit together and ca
 - Fix: buttons styled as links showed as grey boxes (Got it on tips); they now look like links everywhere (`:where(button.link)`).
 - Left for later (Mark agreed): the three Interested views, Could visit today, Log study, swiping rows.
 - Tests: smoke 390 (the Getting started block rewritten: four steps, Skip for now, Interested with nobody, no backup card while on, the garden pill, one contact tip with the stages and scheduling lines, You’re set up), safety_ui 31 (the first card's words and steps), garden 46 (the four steps), others unchanged. VERSION 2.67.0, cache rvapp-v140-sandbox3 (sandbox).
+
+## 94. v2.65.3 Visitor pop-ups only for a first visit; no weekly recap (built 2026-12-06, live)
+
+Mark (2026-12-06): only pop up for an animal visiting for the first time, and get rid of the week recap.
+- **Visitor moment** (`maybeVisitor`, js/insights.js): the full-screen arrival shows only when the animal has never been seen before (`settings.visitors[kind].first` unset; a rare coat counts as its own animal, so a first rare coat still gets it). A returning animal still comes and stays in the garden as before, with the My garden tab's dot; it is just not announced. The bluebird's "Your garden is ready" at the end of Getting started is unchanged.
+- **Weekly recap removed**: the "Your week" screen after each Sunday-to-Saturday week (`maybeRecap`, `G.recap`, `settings.recapSeen`, its styles `.rring`, `.rtwo`, `.rfly`). It was the only place that named a new milestone or a completed set; milestones still stand in the garden and sets still leave their reward. The round recap ("Your round") stays; the `.recap` styles are its.
+- Tests: smoke 384 (the recap steps replaced by a check it's gone; a returning visitor gets no pop-up but still comes), away_ui 19 (recap steps removed), garden 45 (the recap test replaced). VERSION 2.65.3, cache rvapp-v140 (main).

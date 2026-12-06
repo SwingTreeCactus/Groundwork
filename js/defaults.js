@@ -72,7 +72,6 @@
       gardenSince: null,
       flowersSince: null,
       exhibits: {},
-      recapSeen: null,
       roundSeen: null,
       nhToastSeconds: 6,
       lists: {
