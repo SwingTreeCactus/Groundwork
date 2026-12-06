@@ -91,20 +91,6 @@ with sync_playwright() as p:
     shot(pg, '02-announcement')
     pg.click('.vann button:has-text("Later")'); pg.wait_for_timeout(200)
     check(pg.locator('.vann').count() == 0, 'Later still works')
-    # ---------- the weekly recap ----------
-    pg.evaluate("RV.store.saveSettings(s => { s.gardenSince = new Date(Date.now() - 30*864e5).toISOString(); s.recapSeen = null; })")
-    shown = pg.evaluate('RV.gardenRecap.maybeShow()')
-    pg.wait_for_timeout(300)
-    if pg.locator('.vann').count(): pg.evaluate("document.querySelectorAll('.vann').forEach(e => e.remove())"); pg.evaluate("RV.store.saveSettings(s => { s.recapSeen = null; })"); pg.evaluate('RV.gardenRecap.maybeShow()')
-    try:
-        pg.wait_for_selector('.recap', timeout=3000); rc = True
-    except Exception:
-        rc = False
-    check(rc, 'the weekly recap shows')
-    if rc:
-        pg.wait_for_timeout(700); shot(pg, '03-recap')
-        drag(pg, 300, 200, -260, 0)
-        check(pg.locator('.recap').count() == 0, 'the weekly recap swipes away sideways (= Close)')
     # ---------- the round ----------
     pg.evaluate("""() => { const items = RV.store.items(); const now = Date.now();
       items.slice(0, 4).forEach((it, i) => RV.store.addEntry(it.rv.id, 'visit', { text: 'Round talk' }, new Date(now - (120 - i * 20) * 60e3).toISOString()));

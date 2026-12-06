@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
-  RV.VERSION = '2.65.2';
+  RV.VERSION = '2.65.3';
   const { h, icon } = RV.dom;
   const U = RV.util, L = RV.logic, ST = RV.store, UI = RV.ui;
   const S = ST.S;
@@ -294,7 +294,7 @@
     showLock();
     // v2.31: notes shared from another app wait in a cache; open the notes import to take them (v2.48: a shared handoff opens it)
     if (!/^#\/settings\/notes/.test(location.hash)) routeShared();
-    // the week's-end recap, once, after the Sunday-to-Saturday week ends (also when the app comes back on Sunday)
+    // garden moments (the round recap, a first-time visitor) on opening and on coming back (v2.65.3: no weekly recap)
     setTimeout(() => RV.gardenRecap && RV.gardenRecap.maybeShow(), 600);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => RV.gardenRecap && RV.gardenRecap.maybeShow(), 600); });
     // v2.53: once, the card that introduces the Calendar (it asks how you report); then, when a month turns, its look back

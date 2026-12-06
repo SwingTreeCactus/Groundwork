@@ -1,6 +1,6 @@
 # Groundwork: Design Doc, part 3 (sections 51–67)
 
-> Part 3 of the design log: v2.38–v2.52 (2026-10-29 to 2026-11-05). Part 1: docs/DESIGN-1.md (claude/design-doc-1.md), sections 1–27. Part 2: docs/DESIGN-2.md (claude/design-doc-2.md), sections 28–50. Current part: docs/DESIGN.md (claude/design-doc.md), sections 68 on.
+> Part 3 of the design log: v2.38–v2.52 (2026-10-29 to 2026-11-05). Part 1: docs/DESIGN-1.md (claude/design-doc-1.md), sections 1–27. Part 2: docs/DESIGN-2.md (claude/design-doc-2.md), sections 28–50. Part 4: docs/DESIGN-4.md (claude/design-doc-4.md), sections 68–91. Current part: docs/DESIGN.md (claude/design-doc.md), sections 92 on.
 
 ## 51. v2.38.0 Contacts on the map, the game in the garden, the evolution reveal (built 2026-10-29)
 

@@ -929,47 +929,6 @@
     };
   }
 
-  // ---------- week's-end recap ----------
-  // Shown once, the first time the app is opened after the Sunday-to-Saturday week ends.
-  function maybeRecap() {
-    if (!SC.gardenOn() || document.querySelector('.overlay, .grow-ov, .recap')) return false;
-    const now = new Date();
-    const r = G.recap(ST.items(), S.settings, now, S.settings.gardenSince, S.settings.recapSeen);
-    if (!r) return false;
-    ST.saveSettings((s) => { s.recapSeen = r.key; });
-    const close = () => ov.remove();
-    const mk = (stageId, care, vid) => P.make(G.formOf(S.settings, stageId), care, { size: 'sm', still: true, vid });
-    const fmt = (d) => U.MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate();
-    const sat = U.addDays(r.ws, 6);
-    const names = Object.fromEntries(G.EXHIBITS.map(([id, , n]) => [id, n]));
-    const ov = h('div', { class: 'recap', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Your week' },
-      h('div', { class: 'rin' },
-        h('div', { class: 'rdate' }, 'Week of ' + fmt(r.ws) + ' to ' + fmt(sat)),
-        h('h1', null, 'Your week'),
-        // v2.51: what was done, never what was left
-        r.ring.seen ? h('section', { class: 'rcard pop' }, h('div', { class: 'n acc' }, String(r.ring.seen)), h('div', null, h('b', null, 'Watered'), h('div', { class: 'muted' }, (r.ring.seen === 1 ? 'thirsty plant' : 'thirsty plants') + ' got a visit or a knock.'))) : null,
-        r.revived ? h('section', { class: 'rcard pop', style: { animationDelay: '.1s' } }, h('div', { class: 'n acc' }, String(r.revived)),
-          h('div', null, h('b', null, 'Revived'), h('div', { class: 'muted' }, (r.revived === 1 ? 'A plant' : 'Plants') + ' brought back from thirsty.'))) : null,
-        r.grew.length ? h('section', { class: 'rcard col pop', style: { animationDelay: '.15s' } }, h('h2', null, 'Grew'),
-          r.grew.slice(0, 4).map((g) => h('div', { class: 'rgrew' },
-            h('div', { class: 'pair' }, mk(g.from, 4, g.rv.id), icon('right', 16), mk(g.to, 4, g.rv.id)),
-            h('div', null, h('b', null, g.rv.name), h('div', { class: 'acc' }, G.growthName(S.settings, g.from, g.to))))),
-          r.grew.length > 4 ? h('div', { class: 'muted small' }, '+' + (r.grew.length - 4) + ' more') : null) : null,
-        h('div', { class: 'rtwo' },
-          h('section', { class: 'rcard col pop', style: { animationDelay: '.3s' } }, svgEl(FLY, 'rfly'), h('div', { class: 'n' }, String(r.lush)), h('div', { class: 'small' }, r.lush === 1 ? 'lush plant drew visitors' : 'lush plants drew visitors')),
-          h('section', { class: 'rcard col pop', style: { animationDelay: '.45s' } }, h('div', { class: 'n acc', style: { paddingTop: '30px' } }, String(r.weeksOut)), h('div', { class: 'small' }, (r.weeksOut === 1 ? 'week' : 'weeks') + ' with visits recorded'))),
-        r.exhibits.length ? h('section', { class: 'rcard col pop new', style: { animationDelay: '.6s' } }, h('div', { class: 'acc small' }, 'New milestone'), r.exhibits.map((id) => h('b', null, names[id] || id))) : null,
-        (r.sets || []).length ? h('section', { class: 'rcard col pop new', style: { animationDelay: '.7s' } }, h('div', { class: 'acc small' }, 'Set complete'),
-          r.sets.map((id) => { const st = G.SETS.find(([x]) => x === id); return h('b', null, st ? st[1] + ': ' + st[3].toLowerCase() + ' in your garden' : 'Every visitor found'); })) : null,
-        h('div', { class: 'grow1' }),
-        h('div', { class: 'ract' },
-          h('button', { class: 'btn', type: 'button', onclick: close }, 'Close'),
-          h('button', { class: 'btn primary', type: 'button', onclick: () => { close(); location.hash = '#/insights'; } }, 'See the garden'))));
-    if (RV.swipe) RV.swipe.away(ov, close); // v2.56.3: sideways or down = Close
-    document.body.appendChild(ov);
-    return true;
-  }
-
   // ---------- round recap (v2.22) ----------
   // After a stretch of field service (three or more logs, each within 90 minutes of the last), shown once
   // the next time the app is opened or returned to at least 30 minutes after the last log.
@@ -1009,14 +968,17 @@
     return true;
   }
   // ---------- a visitor arrives (v2.27) ----------
-  // The first time the app is opened or returned to after a visitor arrives: a short full-screen moment, the animal
+  // The first time the app is opened or returned to after an animal's first-ever arrival: a short full-screen moment, the animal
   // coming in on its own scene, with its name and mood. Counts as seen. "See it in your garden" goes to it.
   const ARRIVE_BIG = { hum: 'fly', bluebird: 'fly', owl: 'fly', rabbit: 'hop', squirrel: 'hop', frog: 'hop', fox: 'trot', deer: 'trot', ladybug: 'crawl', snake: 'crawl', snail: 'crawl', robin: 'hop', geese: 'fly', bees: 'fly', quail: 'trot' };
   function maybeVisitor() {
     if (!SC.gardenOn() || document.querySelector('.overlay, .grow-ov, .recap, .vann')) return false;
     const now = new Date();
     const st = G.settleVisitors(ST.items(), S.settings, now);
-    const k = G.VISITORS.map(([x]) => x).find((x) => st.here[x] && !st.here[x].told && !st.here[x].seen);
+    // v2.65.3 (Mark): only an animal's first visit ever (a rare coat counts as its own) gets the moment;
+    // later visits just show in the garden, with the tab's dot.
+    const met = S.settings.visitors || {};
+    const k = G.VISITORS.map(([x]) => x).find((x) => st.here[x] && !st.here[x].told && !st.here[x].seen && !(met[st.here[x].kind] && met[st.here[x].kind].first));
     if (!st.changed && !k) return false;
     ST.saveSettings((s) => {
       s.visitorsHere = st.here;
@@ -1068,7 +1030,7 @@
     arrivalMoment('bluebird', 'bluebird', 'Getting started', 'Your garden is ready', 'A bluebird came to see it.');
     return true;
   }
-  RV.gardenRecap = { maybeShow: () => maybeStarterDone() || maybeRecap() || maybeRound() || maybeVisitor(), round: maybeRound, visitor: maybeVisitor, starterDone: maybeStarterDone };
+  RV.gardenRecap = { maybeShow: () => maybeStarterDone() || maybeRound() || maybeVisitor(), round: maybeRound, visitor: maybeVisitor, starterDone: maybeStarterDone };
 
   function insights(sub, key) {
     if (!SC.gardenOn()) return classic();

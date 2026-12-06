@@ -413,32 +413,6 @@
     return today && !!prev && (t0 - prev) >= 7 * 864e5;
   }
 
-  // Week's-end recap: the Sunday-to-Saturday week that just ended, once (seen = that week's start as
-  // YYYY-MM-DD). Null when already seen or when the garden started after that week.
-  function recap(items, settings, now, since, seen) {
-    now = now || new Date();
-    const ws = U.addDays(weekStart(now), -7), we = U.addDays(ws, 7);
-    const key = U.toDateStr(ws);
-    if (seen === key) return null;
-    if (!since || new Date(since) >= we) return null;
-    const ring = weekRing(items, settings, ws, now);
-    const grew = [];
-    for (const it of items) for (const e of it.entries) {
-      if (e.type !== 'stage' || !e.grew || e.deletedAt) continue;
-      const t = new Date(e.at);
-      if (t >= ws && t < we) grew.push({ rv: it.rv, from: e.from, to: e.to, at: e.at });
-    }
-    grew.sort((a, b) => (a.at < b.at ? -1 : 1));
-    let revived = 0;
-    for (const it of items) for (const e of it.entries) {
-      if (e.type === 'visit' && e.revived && !e.deletedAt) { const t = new Date(e.at); if (t >= ws && t < we) revived++; }
-    }
-    const lush = items.filter((it) => forItem(it, settings, now).care === CARE.LUSH).length;
-    const weeks = weeksOut(items, since, null, we);
-    const earned = Object.keys(settings.exhibits || {}).filter((id) => { const t = new Date(settings.exhibits[id]); return t >= ws && t < we; });
-    const sets = Object.keys(settings.setsDone || {}).filter((id) => { const t = new Date(settings.setsDone[id]); return t >= ws && t < we; });
-    return { key, ws, we, ring, grew, revived, lush, weeksOut: weeks, exhibits: earned, sets };
-  }
   // A field-service round: the latest run of live logs (Not Homes, visits, new contacts) no more than
   // ROUND_GAP minutes apart. Shown once (seen = the round's key, its last log time) when it has at least
   // ROUND_MIN logs, ended at least ROUND_REST minutes ago (force skips that) and within the last 18 hours.
@@ -740,7 +714,7 @@
     CARE, CARE_NAMES, FORM_NAMES, GROW_DEFAULTS, LUSH_RUN, NH_HOLD, EXHIBITS, round, lushRun, flowers, MILESTONE_NEED, milestoneCounts, nextMilestones, plansToday, welcomeBack, weeksOut, VISITORS, COATS, SETS, setsComplete, seasonOf, starterSteps, starterOn, visitors, visitorKey, newVisitors, settleVisitors, hereAsVis, unseenHere, markVisitorSeen, resting, FLOWER_RUN, FLOWER_MAX, ROUND_GAP, ROUND_MIN, ROUND_REST,
     formOf, needFor, kindFor, nextStageOf, conversations, isStudySession, sinceOf, followUp,
     chain, heldLink, studyCount, progress, growth, planned, care, stateOf,
-    forItem, almost, weekStart, weekRing, streak, rates, activityGrid, plots, exhibitsEarned, recap, skyOf, growthName,
+    forItem, almost, weekStart, weekRing, streak, rates, activityGrid, plots, exhibitsEarned, skyOf, growthName,
   };
   RV.garden = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
