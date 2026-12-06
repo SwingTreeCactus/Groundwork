@@ -121,6 +121,15 @@ with sync_playwright() as p:
     check('NEXT STUDY' in nt.upper() and 'Was ' in nt and 'Reschedule' in nt and 'Enjoy Life Forever!' in nt and 'Next: Lesson 4' in nt and 'overdue' not in nt.lower(), 'Next study: "Was …" with Reschedule, the publication and lesson; never overdue')
     check(pg.locator('.rvdock .btn.primary').inner_text().strip() == 'Log study', 'the wide button says Log study')
 
+    # v2.65.2: a long address with no comma (all of it is the "street") ends in … and can't widen the page
+    pg.evaluate("(id) => { RV.store.updateRv(id, { address: '625 North Commerce St Stockton CA 95202 Apartment 14B' }); RV.store.flush(); }", ids['a'])
+    pg.goto(URL + '#/home'); pg.goto(URL + '#/rv/' + ids['a']); pg.wait_for_selector('.gaddr')
+    pg.wait_for_timeout(200)
+    g = pg.evaluate("() => { const a = document.querySelector('.gaddr'), s = a.querySelector('span'), c = document.querySelector('.card.who') || a.closest('.whohead'); return { ar: a.getBoundingClientRect().right, cr: c.getBoundingClientRect().right, cut: s.scrollWidth > s.clientWidth, sw: document.documentElement.scrollWidth, w: innerWidth }; }")
+    check(g['cut'] and g['ar'] <= g['cr'] + 1, 'a long street ends in … inside the card (%s)' % g)
+    pg.evaluate("window.scrollTo(200, 0); document.documentElement.scrollLeft = 200; document.body.scrollLeft = 200")
+    check(g['sw'] <= g['w'] and pg.evaluate("window.scrollX + document.documentElement.scrollLeft + document.body.scrollLeft") == 0, 'the page can\'t slide sideways (%d of %d)' % (g['sw'], g['w']))
+
     # archived: said once
     pg.goto(URL + '#/rv/' + ids['t']); pg.wait_for_selector('.archbar')
     shot(pg, 'c7-archived')

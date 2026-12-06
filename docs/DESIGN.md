@@ -247,3 +247,10 @@ Mark (2026-12-05, from his phone): the card took too much of the screen, the tap
 - **Back out**: closing the card by its handle, a tap elsewhere in the garden or a tap off it anywhere (the top bar too) zooms back out and glides the page back to where it was before the tap. A scroll that closes it leaves the page where the hand took it.
 - Tests: screens 71 (card under a third of the screen; a tap on the top bar closes and returns to where you were). VERSION 2.65.1, cache rvapp-v138.
 
+
+## 91. v2.65.2 A long address can't slide the page sideways (built 2026-12-05)
+
+Mark (2026-12-05, screenshot from his phone): after saving a study the contact page sat shifted to the left, its left edge cut off and the address running past the card.
+- **Cause**: the street line under the name (`.whohead .gaddr`, v2.61) was an inline-flex button with no width limit, so it grew to the text and its ellipsis never applied. An address with no comma is all "street" ("625 North Commerce St Stockton …"), so it ran past the card and made the page wider than the screen (623 px on a 390 px phone in the test). `body { overflow-x: hidden }` doesn't stop iPhone panning, so a sideways nudge while the growth moment or toast closed left the page scrolled across.
+- **Fix** (css/app.css): `.whohead .gaddr { max-width: 100% }` and `min-width: 0` on its text, so a long street ends in "…" inside the card (the whole address still shows when editing); `html { overflow-x: clip }`, so nothing too wide can slide the page again (clip makes no scroll container, so sticky bars are unaffected).
+- Tests: contact_ui 35 (a long comma-less address ends in … inside the card; the page is no wider than the screen and can't be scrolled across; both failed before the fix). Others unchanged. VERSION 2.65.2, cache rvapp-v139.
