@@ -2803,3 +2803,5 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
    bars move). Paint below the tab bar, and below the contact dock when the tabs slide away, so no band ever shows. */
 .tabbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 160px; background: inherit; pointer-events: none; }
 .rvdock::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 160px; background: var(--bg); pointer-events: none; }
+/* v2.67 (sandbox): the garden's layers (bubbles at 40, birds at 30…) stay inside the garden, so the tab bar is always on top */
+.gscene { isolation: isolate; }
