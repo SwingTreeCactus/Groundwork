@@ -572,7 +572,8 @@
     function render() {
       box.replaceChildren();
       const on = S.settings.lock.on;
-      box.appendChild(h('div', { class: 'card stack' },
+      // v2.67: append, not appendChild: the PIN warning after the card never showed
+      box.append(h('div', { class: 'card stack' },
         h('div', null, h('div', { style: { fontWeight: 600 } }, on ? 'PIN lock is on' : 'PIN lock is off'),
           h('div', { class: 'muted small' }, 'Records are not encrypted.')),
         on
@@ -584,7 +585,8 @@
           F.select([{ value: 0, label: 'Right away' }, { value: 1, label: '1 minute' }, { value: 5, label: '5 minutes' }, { value: 15, label: '15 minutes' }], S.settings.lock.timeoutMin,
             { onchange: (e) => save((s) => { s.lock.timeoutMin = parseInt(e.target.value, 10); }) })) : null,
         on ? h('button', { class: 'btn', type: 'button', onclick: () => RV.app.lockNow() }, icon('lock', 18), 'Lock now') : null),
-        h('div', { class: 'banner warn' }, icon('alert'), h('div', { class: 'body' }, 'Forget the PIN and the only way in is erasing app data. Keep a backup.')));
+        h('div', { class: 'banner warn' }, icon('alert'), h('div', { class: 'body' }, 'Forget the PIN and the only way in is erasing all data. Keep a backup.')),
+        h('section', { class: 'setgroup bkerase' }, h('button', { class: 'setrow', type: 'button', onclick: eraseAll }, icon('trash', 20), h('div', { class: 'main' }, h('div', null, 'Erase all data')))));
     }
     render();
     return page('Security', [box], { noRerender: true });
@@ -1025,15 +1027,18 @@
       h('div', { class: 'bkcount' }, live + (live === 1 ? ' contact' : ' contacts') + ' and ' + visits + (visits === 1 ? ' visit' : ' visits') + ' on this phone.'),
       h('section', { class: 'setgroup' }, row('upload', 'Import contacts', 'Ministry Assistant, Witness Work, a notes app, or a spreadsheet', () => { location.hash = '#/settings/import'; })),
       h('section', { class: 'setgroup' }, row('download', 'Export', 'Contacts, visit log, or a backup file', exportSheet)),
-      h('section', { class: 'setgroup bkerase' }, row('trash', 'Erase all data', null, async () => {
+      h('section', { class: 'setgroup bkerase' }, row('trash', 'Erase all data', null, eraseAll)),
+    ].filter(Boolean), { noRerender: true });
+  }
+
+  // Erase all data: in Backup and import and (v2.67) at the foot of Security
+  const eraseAll = async () => {
         if (!(await confirmDialog({ title: 'Erase everything?', message: 'All contacts, visits, libraries and settings on this device will be deleted. Download a backup first if you might want them.', confirmText: 'Erase everything', danger: true }))) return;
         await ST.eraseAll();
         RV.app.applyDisplay();
         toast('All data erased');
         location.hash = '#/home';
-      })),
-    ].filter(Boolean), { noRerender: true });
-  }
+      };
 
   // Import contacts: one door, then where the contacts are now
   function importPage() {

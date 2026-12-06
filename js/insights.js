@@ -672,7 +672,9 @@
         h('div', { class: 'gbeds' }, h('div', { class: 'gplot' }, bed)),
         bub('b2', 'Each conversation grows it. A visit or a Not Home keeps it watered. Leave a plan and it thrives.'),
         bub('b3', 'Animals visit when you’ve been out in service.'),
-        h('div', { class: 'gstart' }, h('button', { class: 'btn primary', type: 'button', onclick: () => RV.forms.quickAdd() }, icon('plus', 18), 'Add your first contact'))));
+        // v2.67: someone coming back (a new phone, the Home Screen app) restores instead of starting over
+        h('div', { class: 'gstart' }, h('button', { class: 'btn primary', type: 'button', onclick: () => RV.forms.quickAdd() }, icon('plus', 18), 'Add a contact'),
+          h('button', { class: 'btn grestore', type: 'button', onclick: () => RV.importers && RV.importers.restore() }, icon('download', 18), 'Restore a backup'))));
   }
 
   // ---------- exhibits: earned milestones stand in the garden as objects ----------
