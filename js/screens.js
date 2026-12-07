@@ -656,9 +656,10 @@
       el: (() => { const camp = campaignBar(), planOnly = camp && camp.classList.contains('plan-camp');
         const a2hs = RV.safety ? RV.safety.homeScreenCard() : null; // v2.63: in an iPhone browser tab, move to the Home Screen first
         // v2.67: in a Safari tab with nobody yet, Getting started waits for the Home Screen app (it starts empty)
-        const wel = a2hs && starter && noPeople ? h('section', { class: 'card stlater-line' }, h('span', null, h('b', null, 'Getting started'), ' carries on in the Home Screen app.')) : welcome;
+        const a2ios = a2hs && a2hs.classList.contains('ios'); // v2.67: Android's card is a suggestion, not a move
+        const wel = a2ios && starter && noPeople ? h('section', { class: 'card stlater-line' }, h('span', null, h('b', null, 'Getting started'), ' carries on in the Home Screen app.')) : welcome;
         // v2.67: the backup card waits while Getting started is on (its last step is the backup)
-        return h('div', { class: 'home' }, a2hs, intro, setUpCard(), planOnly ? null : camp, wel, conversations(), hasPeople && !a2hs && !starter ? backupCard(d) : null, hasPeople ? todayCard(d) : null, hasPeople ? couldVisit(d) : null, planOnly ? camp : null); })(),
+        return h('div', { class: 'home' }, a2hs, intro, setUpCard(), planOnly ? null : camp, wel, conversations(), hasPeople && !a2ios && !starter ? backupCard(d) : null, hasPeople ? todayCard(d) : null, hasPeople ? couldVisit(d) : null, planOnly ? camp : null); })(),
     };
   }
 

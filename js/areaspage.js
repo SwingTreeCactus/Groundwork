@@ -198,10 +198,12 @@
           : !shaped ? h('button', { class: 'btn sm', type: 'button', onclick: () => draw(n, paint) }, 'Draw')
             : null;
         return h('div', { class: 'arow' },
-          h('button', { class: 'amain', type: 'button', onclick: () => options(n, paint) }, thumb(n),
+          h('button', { class: 'amain', type: 'button', onclick: () => { if (!(shaped && RV.gmap && RV.gmap.showArea && RV.gmap.showArea(n, live().length))) options(n, paint); } }, thumb(n),
             h('span', { class: 't' }, h('b', null, n), h('span', null, sub)),
-            act ? null : icon('right', 18)),
-          act);
+            act || shaped ? null : icon('right', 18)),
+          act,
+          // v2.67 (sandbox): a shaped area's row opens the map on it, so rename, merge and remove sit behind ⋯
+          shaped || act ? h('button', { class: 'amore', type: 'button', 'aria-label': 'More for ' + n + ': rename, merge, remove', onclick: () => options(n, paint) }, icon('more', 20)) : null);
       });
       const m = A.list(S.settings).length ? A.moves(S.settings, live(), RV.geo.pointOf) : { move: [] };
       box.replaceChildren(...[

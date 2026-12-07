@@ -2805,3 +2805,9 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
 .rvdock::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 160px; background: var(--bg); pointer-events: none; }
 /* v2.67 (sandbox): the garden's layers (bubbles at 40, birds at 30…) stay inside the garden, so the tab bar is always on top */
 .gscene { isolation: isolate; }
+/* v2.67 (sandbox): a shaped area's row opens the map on it; ⋯ holds rename, merge, remove */
+.arow .amore { flex: none; width: 44px; height: 44px; border: 0; background: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+/* v2.67 (sandbox): Android's Home Screen card */
+.a2droid .bknb .btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.a2droid .a2later { margin-top: 2px; }
+.a2sheet .a2acts .btn { display: flex; align-items: center; justify-content: center; gap: 6px; }

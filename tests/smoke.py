@@ -717,7 +717,7 @@ with sync_playwright() as p:
     check(ev('RV.store.S.rvs.find(r => r.name === "Area Tester").neighborhood') == 'Oak Park', 'saved with the existing area')
     ev('() => RV.store.updateRv(RV.store.S.rvs.find(r => r.name === "Area Tester").id, {neighborhood: "oakpark"})')
     page.goto(URL + '#/areas'); page.wait_for_selector('.arow')  # v2.66: areas are managed on the Areas page
-    page.click('.arow:has(.amain b:text-is("oakpark")) .amain'); page.click('.sheet .aopt:has-text("Rename")')
+    page.click('.arow:has(.amain b:text-is("oakpark")) .amore'); page.click('.sheet .aopt:has-text("Rename")')
     page.wait_for_selector('.overlay[aria-label="Rename oakpark"] input')
     page.fill('.overlay[aria-label="Rename oakpark"] input', 'OAK PARK'); page.click('.overlay[aria-label="Rename oakpark"] button[type=submit]')
     page.wait_for_selector('.overlay[aria-label="Oak Park is already an area"] button:has-text("Merge")'); page.click('.overlay[aria-label="Oak Park is already an area"] button:has-text("Merge")')

@@ -115,6 +115,8 @@
   // Where the map was last left, and where you last were, for this session. Opening the map again (after a
   // contact, say) goes back to lastView; a fresh start zooms in on you, or shows every pin when location is off.
   let lastView = null, lastHere = null;
+  // v2.67 (sandbox): an area to open on, set by showArea (tapping an area on the Areas page)
+  let focusNext = null;
   const HERE_FRESH = 2 * 60 * 1000;
   const PICKZ = 16.5; // v2.65: the closeness a tapped plant glides to, the same every time (about street level)
 
@@ -277,8 +279,9 @@
         const hereOk = lastHere && Date.now() - lastHere.at < HERE_FRESH;
         const first = live().map((x) => RV.geo.pointOf(x.it.rv)).find(Boolean);
         // where to begin: the view you left, else where you are, else your first pin
-        const at = lastView || (hereOk ? { center: lastHere.ll, zoom: 15 } : null) || (first ? { center: [first.lng, first.lat], zoom: 13 } : { center: [-121.29, 37.96], zoom: 11 });
-        let settled = !!(lastView || hereOk); // false: still looking for you, so pins may set the view
+        const fa = focusNext && A ? A.shapeOf(S.settings, focusNext) : null, fb = fa ? A.bounds(fa.pts) : null;
+        const at = (fb ? { center: [(fb[0][0] + fb[1][0]) / 2, (fb[0][1] + fb[1][1]) / 2], zoom: 15 } : null) || lastView || (hereOk ? { center: lastHere.ll, zoom: 15 } : null) || (first ? { center: [first.lng, first.lat], zoom: 13 } : { center: [-121.29, 37.96], zoom: 11 });
+        let settled = !!(fb || lastView || hereOk); // false: still looking for you, so pins may set the view
         map = new lib.Map({ container: mapEl, style, center: at.center, zoom: at.zoom, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false });
         map.touchZoomRotate.disableRotation();
         map.on('click', (e) => {
@@ -298,6 +301,8 @@
             paintAreas();
           }
           paintMarkers(false);
+          if (fb) { const n = focusNext; focusNext = null; pickArea(n); }
+          else focusNext = null;
           if (hereOk) putYou(lastHere.ll);
           if (settled) findMe({ quiet: true, move: false }); // just refresh the dot
           else findMe({ quiet: true, done: (ok) => { if (!ok && !settled) paintMarkers(true); settled = true; } });
@@ -312,6 +317,15 @@
     return { el: box, refresh() { paintMarkers(false); paintAreas(); }, destroy() { open = false; if (map) { map.remove(); map = null; } } };
   }
 
-  RV.gmap = { view, restyle, THEMES, loadLib, baseStyle, isDark, placeMissing, _view: () => lastView, _forget: () => { lastView = null; lastHere = null; } };
+  // v2.67 (sandbox): open the Interested map on one area, its card up (false when that can't be shown)
+  function showArea(name, count) {
+    const A2 = RV.areas, S2 = RV.store.S;
+    if (!A2 || !A2.shapeOf(S2.settings, name) || !count || S2.settings.garden === false) return false;
+    focusNext = name;
+    try { localStorage.setItem('rvapp.rvsView', 'map'); } catch (e) { /* ignore */ }
+    location.hash = '#/rvs';
+    return true;
+  }
+  RV.gmap = { view, showArea, restyle, THEMES, loadLib, baseStyle, isDark, placeMissing, _view: () => lastView, _forget: () => { lastView = null; lastHere = null; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = RV.gmap;
 })(typeof window !== 'undefined' ? window : globalThis);

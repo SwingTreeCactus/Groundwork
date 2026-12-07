@@ -163,8 +163,18 @@ with sync_playwright() as p:
     pg.click('.ae-btns button:has-text("Save")'); time.sleep(0.6)
     check(pg.locator('.aedit').count() == 0 and pg.locator('.arow:has-text("Weston") svg.athumb').count() == 1, 'Save goes back to the Areas page with Weston’s shape')
 
+    # ---- tapping a shaped area's row opens the map on it (v2.67 sandbox) ----
+    check(pg.locator('.arow:has-text("Weston") .amore').count() == 1, 'a shaped area’s row has ⋯ for its options')
+    pg.click('.arow:has-text("Weston") .amain')
+    pg.wait_for_function("location.hash === '#/rvs' && document.querySelector('.gmap') && document.querySelector('.gmap').gmapMap() && document.querySelector('.gmap').gmapMap().loaded()", timeout=20000); time.sleep(1.2)
+    check(pg.locator('.gcard.acard2:not([hidden]) .scn b').inner_text() == 'Weston', 'tapping it opens the Interested map with Weston’s card up')
+    onw = ev("(() => { const m = document.querySelector('.gmap').gmapMap(), b = RV.areas.bounds(RV.areas.shapeOf(RV.store.S.settings, 'Weston').pts), v = m.getBounds(); return v.contains([(b[0][0]+b[1][0])/2, (b[0][1]+b[1][1])/2]); })()")
+    check(onw, 'and the map is on Weston')
+    pg.screenshot(path=f'{OUT}/a3b-row-to-map.png')
+    pg.goto(base + '#/areas'); pg.wait_for_selector('.arow')
+
     # ---- an existing shape, from its options ----
-    pg.click('.arow:has-text("Lakeview") .amain'); pg.wait_for_selector('.aopts')
+    pg.click('.arow:has-text("Lakeview") .amore'); pg.wait_for_selector('.aopts')
     opts = pg.locator('.aopt').all_inner_texts()
     check(len(opts) == 4 and opts[0].startswith('Rename') and opts[1].startswith('Edit shape') and opts[2].startswith('Merge into another area') and opts[3].startswith('Remove area'), 'an area’s options: Rename, Edit shape, Merge, Remove (%s)' % [o.split(chr(10))[0] for o in opts])
     check(pg.locator('.apreview svg path').count() == 1, 'with a drawing of its shape')
@@ -175,24 +185,24 @@ with sync_playwright() as p:
     pg.click('.ae-head button:has-text("Cancel")'); time.sleep(0.3)
     check(pg.locator('.aedit').count() == 0, 'Cancel goes back')
     # rename onto another area asks to merge
-    pg.click('.arow:has-text("Lakeview") .amain'); pg.click('.aopt:has-text("Rename")'); pg.wait_for_selector('.overlay input[type=text]')
+    pg.click('.arow:has-text("Lakeview") .amore'); pg.click('.aopt:has-text("Rename")'); pg.wait_for_selector('.overlay input[type=text]')
     pg.fill('.overlay input[type=text]', 'oak park'); pg.click('.overlay button[type=submit]'); time.sleep(0.3)
     check(pg.locator('.overlay h2:has-text("Oak Park is already an area")').count() == 1, 'renaming onto another area asks whether to merge')
     pg.click('.overlay button:has-text("Cancel")'); time.sleep(0.3)
-    pg.click('.arow:has-text("Lakeview") .amain'); pg.click('.aopt:has-text("Rename")'); pg.wait_for_selector('.overlay input[type=text]')
+    pg.click('.arow:has-text("Lakeview") .amore'); pg.click('.aopt:has-text("Rename")'); pg.wait_for_selector('.overlay input[type=text]')
     pg.fill('.overlay input[type=text]', 'Lake View'); pg.click('.overlay button[type=submit]'); time.sleep(0.3)
     r = ev("({ shape: !!RV.areas.shapeOf(RV.store.S.settings, 'Lake View'), eli: RV.store.rvById(window.__ids.e).neighborhood, list: RV.store.S.settings.lists.neighborhoods })")
     check(r['shape'] and r['eli'] == 'Lake View' and 'Lakeview' not in r['list'], 'Rename carries the shape and the contacts (%s)' % r)
     check(pg.locator('.arow:has-text("Lake View")').count() == 1, 'and the page shows the new name')
     # remove the shape in the editor: the area and its contacts stay
-    pg.click('.arow:has-text("Lake View") .amain'); pg.click('.aopt:has-text("Edit shape")'); pg.wait_for_selector('.aedit .ae-btns')
+    pg.click('.arow:has-text("Lake View") .amore'); pg.click('.aopt:has-text("Edit shape")'); pg.wait_for_selector('.aedit .ae-btns')
     pg.click('.ae-btns button:has-text("Remove shape")'); pg.wait_for_selector('.overlay button:has-text("Remove shape")')
     pg.click('.overlay button:has-text("Remove shape")'); time.sleep(0.4)
     check('Lake View' not in ev("RV.areas.list(RV.store.S.settings).map(s => s.area)") and ev("RV.store.rvById(window.__ids.e).neighborhood") == 'Lake View' and pg.locator('.aedit').count() == 0, 'Remove shape leaves the area and its contacts')
     check(pg.locator('.arow:has-text("Lake View") button:has-text("Draw")').count() == 1, 'and it shows Draw again')
 
     # ---- merge a look-alike ----
-    pg.click('.arow:has-text("Oak Park") .amain'); pg.click('.aopt:has-text("Rename")'); pg.wait_for_selector('.overlay input[type=text]')
+    pg.click('.arow:has-text("Oak Park") .amore'); pg.click('.aopt:has-text("Rename")'); pg.wait_for_selector('.overlay input[type=text]')
     pg.fill('.overlay input[type=text]', 'Oak Park North'); pg.click('.overlay button[type=submit]'); time.sleep(0.3)
     check(ev("RV.areas.list(RV.store.S.settings).map(s => s.area).sort()") == ['Oak Park North', 'Weston'], 'renaming an area carries its shape')
     fid = ev("(() => { RV.store.saveSettings(s => { s.lists.neighborhoods.push('OakParkNorth'); }); return RV.store.addRv({ name: 'Fay Gold', stage: 'initial', neighborhood: 'OakParkNorth' }).id; })()")
@@ -205,7 +215,7 @@ with sync_playwright() as p:
     r = ev(f"({{ f: RV.store.rvById('{fid}').neighborhood, list: RV.store.neighborhoods() }})")
     check(r['f'] == 'Oak Park North' and 'OakParkNorth' not in r['list'], 'merging moves its contacts and the name goes (%s)' % r)
     # ---- remove an area ----
-    pg.click('.arow:has-text("Lake View") .amain'); pg.click('.aopt:has-text("Remove")'); pg.wait_for_selector('.overlay button:has-text("Remove")')
+    pg.click('.arow:has-text("Lake View") .amore'); pg.click('.aopt:has-text("Remove")'); pg.wait_for_selector('.overlay button:has-text("Remove")')
     check('2 contacts will have no area' in pg.locator('.overlay').last.inner_text(), 'Remove says how many contacts lose the area')
     pg.click('.overlay button.danger'); time.sleep(0.3)
     check(ev("RV.store.rvById(window.__ids.e).neighborhood") == '' and 'Lake View' not in ev("RV.store.neighborhoods()"), 'Remove clears it from its contacts')

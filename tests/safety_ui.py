@@ -101,6 +101,48 @@ with sync_playwright() as p:
     check('Add to your Home Screen' in pg.locator('.sheet').inner_text() and pg.locator('.a2steps > li').count() == 3, 'three steps, no backup')
     pg.screenshot(path='/tmp/out/safety-steps-new.png') if os.path.isdir('/tmp/out') else None
     ctx.close()
+    # ---------- v2.67 (sandbox): Android ----------
+    # Firefox (can't install), nobody yet: go to Chrome, Getting started stays
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT + " window.__RV_FORCE_DROID = 'chrome';"); stub(ctx)
+    ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=URL.rstrip('/'))
+    pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); home(pg)
+    t = pg.locator('.a2droid').inner_text() if pg.locator('.a2droid').count() else ''
+    check('Groundwork works best from Chrome' in t and pg.locator('.a2droid .a2mini li').count() == 3, 'Android Firefox, nobody yet: works best from Chrome, three steps')
+    check(pg.locator('.a2droid a:has-text("Open in Chrome")').get_attribute('href').startswith('intent://') and 'package=com.android.chrome' in pg.locator('.a2droid a:has-text("Open in Chrome")').get_attribute('href'), 'Open in Chrome hands the address to Chrome')
+    check(pg.locator('.stlater-line').count() == 0, 'Getting started is not replaced on Android')
+    pg.screenshot(path='/tmp/out/safety-droid-new.png') if os.path.isdir('/tmp/out') else None
+    pg.locator('.a2droid button', has_text='Copy link').click(); pg.wait_for_timeout(300)
+    check(pg.evaluate('navigator.clipboard.readText()') == URL, 'Copy link copies the address')
+    pg.locator('.a2droid button', has_text='Not now').click(); pg.wait_for_timeout(200); home(pg)
+    check(pg.locator('.a2droid').count() == 0, 'Not now hides it')
+    pg.evaluate("(d) => localStorage.setItem('rvapp.a2hsDroidLater', d)", daysago(pg, 15)); home(pg)
+    check(pg.locator('.a2droid').count() == 1, 'it comes back after two weeks')
+    pg.evaluate("localStorage.setItem('rvapp.a2hsDroidN', '3')"); home(pg)
+    check(pg.locator('.a2droid').count() == 0, 'and after the third Not now it stays away')
+    pg.evaluate("localStorage.removeItem('rvapp.a2hsDroidN'); localStorage.removeItem('rvapp.a2hsDroidLater')")
+    # with contacts: move by backup
+    add(pg, 6); home(pg)
+    t = pg.locator('.a2droid').inner_text() if pg.locator('.a2droid').count() else ''
+    check('Move Groundwork to Chrome' in t and 'Your 6 contacts are in this browser' in t, 'with contacts: Move Groundwork to Chrome, back up first')
+    check(pg.locator('.bknudge:not(.a2hs)').count() == 1, 'and the backup card still shows on Android')
+    pg.locator('.a2droid button', has_text='Show me how').click(); pg.wait_for_selector('.a2steps')
+    sh = pg.locator('.sheet').inner_text()
+    check('Move to Chrome' in sh and pg.locator('.a2steps > li').count() == 3 and 'Chrome starts empty' in sh and 'null' not in sh, 'its steps: back up, open in Chrome and install, restore there')
+    pg.screenshot(path='/tmp/out/safety-droid-move.png') if os.path.isdir('/tmp/out') else None
+    check(not errs, 'no page errors (%s)' % errs[:2])
+    ctx.close()
+    # Chrome offered to install: one tap
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT + " window.__RV_FORCE_DROID = '';"); stub(ctx)
+    pg = ctx.new_page(); home(pg)
+    check(pg.locator('.a2droid').count() == 0, 'Chrome before it offers to install: no card')
+    pg.evaluate("""() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__prompted = 1; return Promise.resolve(); };
+      e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.__RV_FORCE_DROID = 'install'; window.dispatchEvent(e); }""")
+    pg.wait_for_selector('.a2droid', timeout=3000)
+    check('Install Groundwork on this phone' in pg.locator('.a2droid').inner_text(), 'once it does, Today shows Install Groundwork on this phone')
+    pg.screenshot(path='/tmp/out/safety-droid-install.png') if os.path.isdir('/tmp/out') else None
+    pg.locator('.a2droid button', has_text='Install').click(); pg.wait_for_timeout(300)
+    check(pg.evaluate('window.__prompted') == 1 and pg.locator('.a2droid').count() == 0, 'Install asks the browser, and the card goes once accepted')
+    ctx.close()
     b.close()
 print('%d passed, %d failed' % (ok, bad))
 sys.exit(1 if bad else 0)
