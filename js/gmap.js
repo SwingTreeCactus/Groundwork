@@ -186,19 +186,68 @@
       map.setPaintProperty('g-areas-line', 'line-width', selArea ? ['case', on, 2.5, 1.5] : 1.5);
       for (const m of areaLabels) m.getElement().classList.toggle('dim', !!selArea && m.getElement().textContent !== selArea);
     }
-    function areaCard(name) {
+    // v2.69 (design-doc 96): everything for an area is on its card, the way a plant's is: See people, then Edit shape,
+    // Rename, Merge and Remove; Rename, Merge and Remove open in place on the card, over the map (no sheet, no sketch)
+    function areaCard(name, mode) {
       const AP = RV.areasPage, lw = UI.lbl('neighborhood').toLowerCase();
       const inIt = RV.store.items().filter((i) => i.att.state !== 'closed' && A.key(i.rv.neighborhood) === A.key(name));
       const lastV = inIt.reduce((m, i) => (i.entries || []).reduce((mm, e) => (!e.deletedAt && (e.type === 'visit' || e.type === 'nh') && Date.parse(e.at) > mm ? Date.parse(e.at) : mm), m), 0);
-      const n = inIt.length;
+      const n = inIt.length, ppl = n + ' ' + (n === 1 ? 'person' : 'people');
+      const grab = h('button', { class: 'gx scgrab', type: 'button', 'aria-label': 'Close', onclick: () => unpick() }, h('i'));
+      const show = (m, arg) => { card.replaceChildren(...areaCard(name, m === 'main' ? null : arg ? { m, arg } : m)); };
+      const pair = (go, label, danger) => h('div', { class: 'scb acx' },
+        h('button', { class: 'btn', type: 'button', onclick: () => show('main') }, 'Cancel'),
+        h('button', { class: 'btn primary' + (danger ? ' danger' : ''), type: 'submit' }, label));
+      const head = (t, sub) => h('div', { class: 'sch' }, h('div', { class: 'scn' }, h('b', null, t), sub ? h('span', null, sub) : null));
+      const after = (keep) => { paintAreas(); if (keep && A.shapeOf(S.settings, keep)) pickArea(keep); else unpick(); };
+      const m = mode && mode.m ? mode.m : mode;
+      if (m === 'rename') {
+        const inp = h('input', { type: 'text', class: 'acname', value: name, 'aria-label': 'Name', autocomplete: 'off' });
+        setTimeout(() => { inp.focus(); inp.select(); }, 50);
+        return [grab, h('form', { class: 'acform', onsubmit: (e) => {
+          e.preventDefault();
+          const v = AP.tidy(inp.value);
+          if (!v || v === name) return show('main');
+          const other = AP.clash(name, v);
+          if (other) return show('clash', other);
+          AP.applyMerge(name, v); UI.toast('Renamed to ' + v); selArea = v; after(v);
+        } }, h('label', { class: 'aclbl' }, 'Name', inp), h('p', { class: 'acsub' }, 'Typing another ' + lw + '’s name offers to merge them.'), pair(null, 'Save'))];
+      }
+      if (m === 'clash') {
+        const other = mode.arg;
+        return [grab, h('form', { class: 'acform', onsubmit: (e) => { e.preventDefault(); AP.applyMerge(name, other); UI.toast('Merged into ' + other); after(other); } },
+          head(other + ' is already an ' + lw, 'Merge ' + name + ' into ' + other + '? ' + (n ? 'Its ' + ppl + ' move there.' : 'Nobody is in it yet.')),
+          pair(null, 'Merge'))];
+      }
+      if (m === 'merge') {
+        const { look, others } = AP.mergeChoices(name);
+        let pick = others[0];
+        const note = h('p', { class: 'acsub' });
+        const paintNote = () => { note.textContent = AP.shapeNote(name, pick); note.hidden = !note.textContent; };
+        paintNote();
+        return [grab, h('form', { class: 'acform', onsubmit: (e) => { e.preventDefault(); AP.applyMerge(name, pick); UI.toast('Merged into ' + pick); after(pick); } },
+          head('Merge ' + name + ' into…', n ? 'Its ' + ppl + ' move over.' : 'Nobody is in it yet.'),
+          h('fieldset', { class: 'aclist' }, h('legend', { class: 'sr' }, 'The ' + lw + ' to merge into'),
+            others.map((o) => h('label', { class: 'acpick' },
+              h('input', { type: 'radio', name: 'ac-into', value: o, checked: o === pick, onchange: () => { pick = o; paintNote(); } }),
+              h('span', null, h('b', null, o), h('span', null, (o === look ? 'same as ' + name + '? · ' : '') + (AP.countIn(o) ? AP.countIn(o) + ' ' + (AP.countIn(o) === 1 ? 'person' : 'people') : 'no one yet') + ' · ' + (A.shapeOf(S.settings, o) ? 'has a shape' : 'no shape')))))),
+          note, pair(null, 'Merge'))];
+      }
+      if (m === 'remove') {
+        return [grab, h('form', { class: 'acform', onsubmit: (e) => { e.preventDefault(); AP.removeApply(name); UI.toast('Removed ' + name); after(null); } },
+          head('Remove ' + name + '?', (n ? 'Its ' + ppl + ' stay in Groundwork, just without an ' + lw + '.' : 'Nobody is in it.') + ' The shape goes too.'),
+          pair(null, 'Remove', true))];
+      }
+      const tile = (ic, label, fn) => h('button', { class: 'actile', type: 'button', onclick: fn }, icon(ic, 20), h('span', null, label));
       return [
-        h('button', { class: 'gx scgrab', type: 'button', 'aria-label': 'Close', onclick: () => unpick() }, h('i')),
-        h('div', { class: 'sch' },
-          h('div', { class: 'scn' }, h('b', null, name), h('span', null, (n ? n + ' ' + (n === 1 ? 'person' : 'people') : 'No one yet') + (lastV ? ' · last visit ' + RV.util.relTime(lastV) : '')))),
-        h('div', { class: 'scb three acb' },
-          h('a', { class: 'btn primary', href: '#/rvs/area/' + encodeURIComponent(name) }, 'See people'),
-          h('button', { class: 'btn', type: 'button', onclick: () => { unpick(); AP.draw(name, () => paintAreas()); } }, icon('shape', 16), 'Edit shape'),
-          h('button', { class: 'btn ambtn', type: 'button', 'aria-label': 'More for ' + name + ': rename, merge, remove', onclick: () => AP.options(name, () => { unpick(); paintAreas(); }) }, icon('more', 18))),
+        grab,
+        head(name, (n ? ppl : 'No one yet') + (lastV ? ' · last visit ' + RV.util.relTime(lastV) : '')),
+        h('a', { class: 'btn primary acsee', href: '#/rvs/area/' + encodeURIComponent(name) }, 'See people'),
+        h('div', { class: 'actiles' },
+          tile('shape', 'Edit shape', () => { unpick(); AP.draw(name, () => paintAreas()); }),
+          tile('edit', 'Rename', () => show('rename')),
+          RV.store.neighborhoods().length > 1 ? tile('shuffle', 'Merge', () => show('merge')) : null,
+          tile('trash', 'Remove', () => show('remove'))),
         h('a', { class: 'scall', href: '#/areas' }, 'All ' + lw + 's', icon('right', 16)),
       ];
     }

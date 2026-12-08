@@ -2829,3 +2829,27 @@ body.immersive .ribbon-slot { position: fixed; left: 0; right: 0; top: var(--tbh
 /* the parts that stick under the title make room for the ribbon while it shows (--rbh is its height, else 0) */
 .sticky-filters { top: calc(49px + var(--rbh, 0px)); }
 .azstrip { top: calc(76px + var(--rbh, 0px)); }
+/* v2.69 (sandbox, design-doc 96): an area's card holds everything, like a plant's */
+.gcard.acard2 .acsee { width: 100%; height: 46px; min-height: 46px; display: flex; align-items: center; justify-content: center; }
+.gcard.acard2 .actiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.gcard.acard2 .actile { min-height: 60px; border: 0; border-radius: 16px; background: rgba(233, 227, 215, .75); color: #17150F; font: inherit; font-size: .75rem; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 6px 2px; cursor: pointer; }
+.gcard.acard2 .acform { display: flex; flex-direction: column; gap: 10px; }
+.gcard.acard2 .aclbl { display: flex; flex-direction: column; gap: 6px; font-size: .8rem; color: #36312A; }
+.gcard.acard2 .acname { min-height: 48px; border-radius: 14px; border: 2px solid #17150F; background: #FFFDF9; padding: 0 14px; font: 700 1.2rem 'Space Grotesk', system-ui, sans-serif; color: #17150F; }
+.gcard.acard2 .acsub { margin: 0; font-size: .8rem; color: #36312A; }
+.gcard.acard2 .aclist { border: 0; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; }
+.gcard.acard2 .acpick { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 2px 4px; border-bottom: 1px solid rgba(60, 45, 30, .14); cursor: pointer; }
+.gcard.acard2 .acpick input { width: 20px; height: 20px; accent-color: #17150F; flex: none; margin: 0; }
+.gcard.acard2 .acpick > span { display: flex; flex-direction: column; min-width: 0; }
+.gcard.acard2 .acpick b { font-size: .95rem; color: #17150F; }
+.gcard.acard2 .acpick > span > span { font-size: .75rem; color: #36312A; }
+.gcard.acard2 .acx .btn { flex: 1 1 0; }
+.gcard.acard2 .acx .btn.primary.danger { background: var(--danger, #A33A2A); color: #FFFDF9; border-color: transparent; }
+:root[data-theme="dark"] .gcard.acard2 .actile { background: rgba(40, 37, 33, .75); color: #F4EFE6; }
+:root[data-theme="dark"] .gcard.acard2 :is(.aclbl, .acsub, .acpick > span > span) { color: #D8D0C3; }
+:root[data-theme="dark"] .gcard.acard2 .acpick b { color: #F7F3EC; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gcard.acard2 .actile { background: rgba(40, 37, 33, .75); color: #F4EFE6; }
+  :root:not([data-theme="light"]) .gcard.acard2 :is(.aclbl, .acsub, .acpick > span > span) { color: #D8D0C3; }
+  :root:not([data-theme="light"]) .gcard.acard2 .acpick b { color: #F7F3EC; }
+}

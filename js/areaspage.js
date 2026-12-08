@@ -73,11 +73,29 @@
       st.areaShapes = A.renamed(st.areaShapes || [], from, to);
     });
   }
+  // v2.69: the parts the map's area card uses too
+  const tidy = (v) => String(v || '').trim().replace(/\s+/g, ' ');
+  function clash(name, v) { const { ST, A } = ctx(); return ST.neighborhoods().find((n) => A.key(n) !== A.key(name) && A.key(n) === A.key(v)) || ''; }
+  function mergeChoices(name) {
+    const { ST, A } = ctx();
+    const look = A.lookAlike(ST.neighborhoods(), name);
+    return { look, others: ST.neighborhoods().filter((n) => A.key(n) !== A.key(name)).sort((a, b) => (b === look) - (a === look)) };
+  }
+  function shapeNote(name, pick) {
+    const { S, A } = ctx();
+    const a = !!A.shapeOf(S.settings, name), b = !!A.shapeOf(S.settings, pick);
+    return a && b ? 'Both have a shape: ' + pick + '’s is kept.' : a ? name + '’s shape becomes ' + pick + '’s.' : '';
+  }
+  function removeApply(name) {
+    const { ST, A } = ctx();
+    ST.S.rvs.filter((r) => !r.deletedAt && A.key(r.neighborhood) === A.key(name)).forEach((r) => ST.updateRv(r.id, { neighborhood: '' }));
+    ST.saveSettings((st) => { st.lists.neighborhoods = st.lists.neighborhoods.filter((x) => A.key(x) !== A.key(name)); st.areaShapes = A.removed(st.areaShapes || [], name); });
+  }
   async function rename(name, after) {
-    const { UI, ST, A } = ctx();
-    const v = String(await UI.textPrompt({ title: 'Rename ' + name, value: name, placeholder: 'Name' }) || '').trim().replace(/\s+/g, ' ');
+    const { UI } = ctx();
+    const v = tidy(await UI.textPrompt({ title: 'Rename ' + name, value: name, placeholder: 'Name' }));
     if (!v || v === name) return;
-    const other = ST.neighborhoods().find((n) => A.key(n) !== A.key(name) && A.key(n) === A.key(v));
+    const other = clash(name, v);
     if (other) {
       if (!(await UI.confirmDialog({ title: other + ' is already an ' + word(), message: 'Merge ' + name + ' into ' + other + '? ' + mergeLine(name), confirmText: 'Merge' }))) return;
       applyMerge(name, other); UI.toast('Merged into ' + other);
@@ -86,14 +104,12 @@
   }
   const mergeLine = (name) => { const n = countIn(name); return n ? 'Its ' + n + ' ' + (n === 1 ? 'contact moves' : 'contacts move') + ' there.' : 'Nobody is in it yet.'; };
   function merge(name, after) {
-    const { h, UI, ST, S, A } = ctx();
-    const look = A.lookAlike(ST.neighborhoods(), name);
-    const others = ST.neighborhoods().filter((n) => A.key(n) !== A.key(name)).sort((a, b) => (b === look) - (a === look));
+    const { h, UI } = ctx();
+    const { look, others } = mergeChoices(name);
     if (!others.length) { UI.toast('There is no other ' + word() + ' to merge into.'); return; }
     let pick = others[0];
-    const bothShaped = () => !!(A.shapeOf(S.settings, name) && A.shapeOf(S.settings, pick));
     const note = h('p', { class: 'muted small amnote' });
-    const paintNote = () => { note.textContent = bothShaped() ? 'Both have a shape: ' + pick + '’s is kept.' : A.shapeOf(S.settings, name) && !A.shapeOf(S.settings, pick) ? name + '’s shape becomes ' + pick + '’s.' : ''; note.hidden = !note.textContent; };
+    const paintNote = () => { note.textContent = shapeNote(name, pick); note.hidden = !note.textContent; };
     paintNote();
     UI.sheet('Merge ' + name + ' into…', (close) => h('form', { class: 'amerge', onsubmit: (e) => {
       e.preventDefault(); close(); applyMerge(name, pick); UI.toast('Merged into ' + pick); if (after) after();
@@ -110,8 +126,7 @@
     const { UI, ST, A } = ctx();
     const n = countIn(name);
     if (!(await UI.confirmDialog({ title: 'Remove ' + name + '?', message: (n ? n + ' ' + (n === 1 ? 'contact' : 'contacts') + ' will have no ' + word() + '.' : 'Nobody is in it.') + (A.shapeOf(ST.S.settings, name) ? ' Its shape goes too.' : ''), confirmText: 'Remove', danger: true }))) return;
-    ST.S.rvs.filter((r) => !r.deletedAt && A.key(r.neighborhood) === A.key(name)).forEach((r) => ST.updateRv(r.id, { neighborhood: '' }));
-    ST.saveSettings((st) => { st.lists.neighborhoods = st.lists.neighborhoods.filter((x) => A.key(x) !== A.key(name)); st.areaShapes = A.removed(st.areaShapes || [], name); });
+    removeApply(name);
     UI.toast('Removed ' + name);
     if (after) after();
   }
@@ -131,16 +146,17 @@
   }
 
   // the options for one area: its shape, Rename, Edit or Draw shape, Merge, Remove
+  // v2.69: a drawn area's options live on its card on the map (like a plant's); the sheet is for areas with no shape,
+  // or when the map can't show (nobody in Interested yet, the garden switched off)
   function options(name, after) {
     const { h, icon, UI, ST, S, A } = ctx();
     const shaped = !!A.shapeOf(S.settings, name);
+    if (shaped && RV.gmap && RV.gmap.showArea && RV.gmap.showArea(name, live().length)) return;
     const look = A.lookAlike(ST.neighborhoods(), name);
     const opt = (ic, title, sub, fn, cls) => h('button', { class: 'opt aopt' + (cls ? ' ' + cls : ''), type: 'button', onclick: fn }, icon(ic, 20), h('div', null, h('div', null, title), sub ? h('div', { class: 'sub' }, sub) : null));
     UI.sheet(name, (close) => {
       const go = (fn) => () => { close(); fn(); };
-      const pic = shaped ? overview(340, 130, name) : null;
       return h('div', { class: 'aopts' },
-        pic ? h('button', { class: 'apreview', type: 'button', 'aria-label': 'Edit ' + name + '’s shape on the map', onclick: go(() => draw(name, after)) }, pic) : null,
         h('p', { class: 'muted aoptsub' }, people(countIn(name)) + (shaped ? '' : ' · no shape yet')),
         h('div', { class: 'aoptlist' },
           opt('edit', 'Rename', 'Changes it on every contact and the map', go(() => rename(name, after))),
@@ -217,5 +233,5 @@
     return { title: lbl('neighborhood') + 's', back: '#/rvs', el: box, update: paint };
   }
 
-  RV.areasPage = { keeper, screen, options, rename, merge, remove, draw, sort, thumb, overview, applyMerge, newArea, countIn };
+  RV.areasPage = { keeper, screen, options, rename, merge, remove, draw, sort, thumb, overview, applyMerge, newArea, countIn, tidy, clash, mergeChoices, shapeNote, removeApply, word };
 })(typeof window !== 'undefined' ? window : globalThis);
