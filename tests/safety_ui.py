@@ -71,11 +71,11 @@ with sync_playwright() as p:
     check(pg.locator('.bknudge:not(.a2hs)').count() == 0, 'the backup card waits while the Home Screen card shows')
     pg.locator('.a2hs button', has_text='Show me how').click(); pg.wait_for_selector('.a2steps')
     sh = pg.locator('.sheet')
-    check('Move to your Home Screen' in sh.inner_text(), 'Show me how opens the steps')
+    check('Add Groundwork to your Home Screen' in sh.inner_text() and 'your contacts stay put' in sh.inner_text(), 'Show me how opens the steps')
     check(pg.locator('.a2steps > li').count() == 4, 'four steps')
     st = pg.locator('.a2steps').inner_text()
     check('Back up first' in st and 'Share' in st and 'Add to Home Screen' in st and 'Restore a Groundwork backup' in st, 'back up, Share, Add to Home Screen, Restore')
-    check('Removing the icon also removes' in sh.inner_text(), 'it warns that removing the icon removes the data')
+    check('back up before you ever remove its icon' in sh.inner_text(), 'it says to back up before removing the icon')
     pg.evaluate("() => { window.__dl = []; RV.ui.download = (name) => window.__dl.push(name); }")
     pg.locator('.a2acts button', has_text='download a backup file').click(); pg.wait_for_timeout(200)
     check(pg.evaluate("window.__dl.length") == 1 and 'Backed up today' in pg.locator('.a2steps').inner_text(), 'downloading a backup ticks the first step')
@@ -98,7 +98,7 @@ with sync_playwright() as p:
     t = pg.locator('.a2hs').inner_text() if pg.locator('.a2hs').count() else ''
     check('First, add Groundwork to your Home Screen' in t and 'before you add anyone' in t and pg.locator('.a2hs .a2mini li').count() == 3 and 'contacts here' not in t, 'a new user gets the card without the backup line: first, and the three steps on it')
     pg.locator('.a2hs button', has_text='Show me how').click(); pg.wait_for_selector('.a2steps')
-    check('Add to your Home Screen' in pg.locator('.sheet').inner_text() and pg.locator('.a2steps > li').count() == 3, 'three steps, no backup')
+    check('Add Groundwork to your Home Screen' in pg.locator('.sheet').inner_text() and pg.locator('.a2steps > li').count() == 3, 'three steps, no backup')
     pg.screenshot(path='/tmp/out/safety-steps-new.png') if os.path.isdir('/tmp/out') else None
     ctx.close()
     # ---------- v2.67 (sandbox): Android ----------
@@ -142,6 +142,65 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/out/safety-droid-install.png') if os.path.isdir('/tmp/out') else None
     pg.locator('.a2droid button', has_text='Install').click(); pg.wait_for_timeout(300)
     check(pg.evaluate('window.__prompted') == 1 and pg.locator('.a2droid').count() == 0, 'Install asks the browser, and the card goes once accepted')
+    ctx.close()
+    # ---------- v2.68 (sandbox): the install ribbon ----------
+    def go(pg, hash):
+        pg.goto(URL + hash); pg.wait_for_selector('.tabbar .tab'); pg.wait_for_timeout(250)
+    def drag_up(pg, sel):
+        bx = pg.locator(sel).bounding_box(); x, y = bx['x'] + bx['width'] / 2, bx['y'] + bx['height'] / 2
+        pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x, y - 40, steps=4); pg.mouse.move(x, y - 160, steps=6); pg.mouse.up(); pg.wait_for_timeout(400)
+    # not in a browser tab on a phone: never
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT); stub(ctx)
+    pg = ctx.new_page(); home(pg); add(pg, 3); go(pg, '#/rvs')
+    check(pg.locator('.ribbon').count() == 0, 'ribbon: none outside a phone browser tab')
+    ctx.close()
+    # iPhone, Safari tab
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT + ' window.__RV_FORCE_IOS = 1;'); stub(ctx)
+    pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    home(pg); add(pg, 30); home(pg)
+    check(pg.locator('.a2hs').count() == 1 and pg.locator('.ribbon').count() == 0, 'ribbon: not on Today while the Home Screen card shows')
+    go(pg, '#/rvs')
+    t = pg.locator('.ribbon').inner_text() if pg.locator('.ribbon').count() else ''
+    check('Keep your contacts safe' in t and 'add to Home Screen' in t, 'ribbon: on Interested, no backup: keep your contacts safe (%r)' % t)
+    tb = pg.locator('.topbar').bounding_box(); rb = pg.locator('.ribbon').bounding_box()
+    check(abs(rb['y'] - (tb['y'] + tb['height'])) < 2 and rb['width'] >= 389, 'ribbon: edge to edge, right under the title')
+    first = pg.locator('.view').bounding_box()
+    check(first['y'] >= rb['y'] + rb['height'] - 1, 'ribbon: takes its own row, covers nothing at rest')
+    pg.mouse.wheel(0, 600); pg.wait_for_timeout(300)
+    tb = pg.locator('.topbar').bounding_box(); rb = pg.locator('.ribbon').bounding_box()
+    check(abs(rb['y'] - (tb['y'] + tb['height'])) < 2, 'ribbon: stays under the title while scrolling')
+    check('blur' in pg.locator('.ribbon').evaluate("e => getComputedStyle(e).backdropFilter || getComputedStyle(e).webkitBackdropFilter || ''"), 'ribbon: see-through glass')
+    pg.screenshot(path='/tmp/out/ribbon-ios.png') if os.path.isdir('/tmp/out') else None
+    pg.locator('.ribbon-in').click(); pg.wait_for_selector('.a2steps')
+    check('Add Groundwork to your Home Screen' in pg.locator('.sheet').inner_text(), 'ribbon: a tap opens the Home Screen steps')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+    go(pg, '#/calendar'); check(pg.locator('.ribbon').count() == 1, 'ribbon: on the Calendar too')
+    go(pg, '#/insights'); check(pg.locator('.ribbon').count() == 1, 'ribbon: and over the garden')
+    rid = pg.evaluate("RV.store.S.rvs[0].id"); go(pg, '#/rv/' + rid)
+    check(pg.locator('.ribbon').count() == 0, 'ribbon: not on a contact (a page with Back)')
+    pg.evaluate("(d) => localStorage.setItem('rvapp.lastBackup', d)", daysago(pg, 2)); go(pg, '#/rvs')
+    t = pg.locator('.ribbon').inner_text() if pg.locator('.ribbon').count() else ''
+    check('works best from your Home Screen' in t and 'safe' not in t, 'ribbon: with a recent backup, the gentler words (%r)' % t)
+    pg.evaluate("localStorage.removeItem('rvapp.lastBackup')"); go(pg, '#/rvs')
+    drag_up(pg, '.ribbon')
+    check(pg.locator('.ribbon').count() == 0 and pg.evaluate("localStorage.getItem('rvapp.ribbonHid')") == daysago(pg, 0), 'ribbon: swiping it up hides it')
+    go(pg, '#/calendar'); check(pg.locator('.ribbon').count() == 0, 'ribbon: for the rest of the day')
+    pg.evaluate("(d) => localStorage.setItem('rvapp.ribbonHid', d)", daysago(pg, 1)); go(pg, '#/rvs')
+    check(pg.locator('.ribbon').count() == 1, 'ribbon: back the next day')
+    home(pg); pg.locator('.a2hs button.link', has_text='Later').click(); home(pg)
+    check(pg.locator('.a2hs').count() == 0 and pg.locator('.ribbon').count() == 1, 'ribbon: on Today once the card is put off with Later')
+    check(not errs, 'ribbon: no page errors (%s)' % errs[:2])
+    ctx.close()
+    # Android browser that can't install: works best from Chrome, never "safe"; a swipe counts as Not now
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}); ctx.add_init_script(INIT + " window.__RV_FORCE_DROID = 'chrome';"); stub(ctx)
+    pg = ctx.new_page(); home(pg); add(pg, 4); go(pg, '#/rvs')
+    t = pg.locator('.ribbon').inner_text() if pg.locator('.ribbon').count() else ''
+    check('works best from Chrome' in t and 'safe' not in t, 'ribbon: Android Firefox says works best from Chrome (%r)' % t)
+    pg.locator('.ribbon-in').click(); pg.wait_for_selector('.a2steps')
+    check('Move to Chrome' in pg.locator('.sheet').inner_text(), 'ribbon: its tap opens the Chrome steps')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+    drag_up(pg, '.ribbon')
+    check(pg.locator('.ribbon').count() == 0 and pg.evaluate("localStorage.getItem('rvapp.a2hsDroidN')") == '1', 'ribbon: an Android swipe counts as Not now')
     ctx.close()
     b.close()
 print('%d passed, %d failed' % (ok, bad))

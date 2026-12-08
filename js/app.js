@@ -2,13 +2,14 @@
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
-  RV.VERSION = '2.67.0';
+  RV.VERSION = '2.68.0';
   const { h, icon } = RV.dom;
   const U = RV.util, L = RV.logic, ST = RV.store, UI = RV.ui;
   const S = ST.S;
 
   const appEl = document.getElementById('app');
   const topbar = h('header', { class: 'topbar' });
+  const ribbonSlot = h('div', { class: 'ribbon-slot', hidden: true }); // v2.68: the install ribbon, under the title on tab screens
   const statusBar = h('div', { style: { maxWidth: '640px', margin: '0 auto', width: '100%', padding: '10px 16px 0' } });
   const view = h('main', { class: 'view', id: 'view', tabindex: '-1' });
   const fab = h('button', { class: 'fab', type: 'button', 'aria-label': 'New contact', onclick: () => RV.forms.rvForm() }, icon('plus', 26));
@@ -191,12 +192,24 @@
     document.title = screen.title && screen.title !== 'Groundwork' ? screen.title + ' · Groundwork' : 'Groundwork';
     renderTabs();
     renderStatus();
+    renderRibbon();
     // v2.56.3: a screen may swap its address while drawing (the garden's focus link becomes #/insights), so the
     // next redraw must count as the same page and keep the scroll, not jump back to that page's old position
     lastHash = location.hash || hash;
     root.scrollTo(0, y);
     tabsBack();
   }
+
+  // v2.68 (design-doc 95): the install ribbon. Only on tab screens (no back button), and not where the Home Screen
+  // card already shows (Today, until Later).
+  function renderRibbon() {
+    const el = current && !current.back && S.ready && RV.safety && RV.safety.ribbon && !view.querySelector('.a2hs') ? RV.safety.ribbon() : null;
+    ribbonSlot.replaceChildren(...(el ? [el] : []));
+    ribbonSlot.hidden = !el;
+  }
+  // the title bar's height, for the ribbon to stick under it
+  if (root.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--tbh', topbar.offsetHeight + 'px')).observe(topbar);
+  if (root.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--rbh', (ribbonSlot.hidden || document.body.classList.contains('immersive') ? 0 : ribbonSlot.offsetHeight) + 'px')).observe(ribbonSlot);
 
   // v2.61: the tabs slide away while scrolling down and come back on any scroll up (and on every new screen).
   // Scrolls the app makes itself (restoring a page's place) don't count.
@@ -274,7 +287,7 @@
     else if (S.settings.lock.on && hiddenAt && Date.now() - hiddenAt >= (S.settings.lock.timeoutMin || 0) * 60000) showLock();
   });
 
-  RV.app = { render, applyDisplay, verifyPin, lockNow: showLock };
+  RV.app = { render, applyDisplay, verifyPin, lockNow: showLock, ribbon: renderRibbon };
 
   // keyboard-aware height for full-screen writing views; --kb lifts bottom sheets above the keyboard
   const vv = root.visualViewport;
@@ -284,7 +297,7 @@
 
   // ---------- start ----------
   async function start() {
-    appEl.append(topbar, statusBar, view, fab, tabbar);
+    appEl.append(topbar, ribbonSlot, statusBar, view, fab, tabbar);
     view.appendChild(h('div', { class: 'empty' }, 'Loading…'));
     fab.hidden = true;
     await ST.load();

@@ -44,9 +44,10 @@
     root.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault(); promptEv = e; // our card asks instead of Chrome's own bar
       if (/^#\/(home|today)?$/.test(root.location.hash || '#/home') && RV.app) RV.app.render();
+      else if (RV.app && RV.app.ribbon) RV.app.ribbon(); // v2.68: the ribbon on other tabs
     });
     root.addEventListener('appinstalled', () => {
-      promptEv = null; document.querySelectorAll('.a2droid').forEach((x) => x.remove());
+      promptEv = null; document.querySelectorAll('.a2droid, .ribbon').forEach((x) => x.remove());
       if (RV.ui) RV.ui.toast('Installed. Open Groundwork from your Home Screen.');
     });
   }
@@ -173,7 +174,7 @@
     const chrome = mode === 'chrome';
     const { h, icon } = RV.dom, U = RV.util;
     const n = live().length;
-    RV.ui.sheet(chrome ? 'Move to Chrome' : n ? 'Move to your Home Screen' : 'Add to your Home Screen', (close) => {
+    RV.ui.sheet(chrome ? 'Move to Chrome' : 'Add Groundwork to your Home Screen', (close) => { // v2.68: one title, gentler words
       const box = h('div', { class: 'a2sheet' });
       const draw = () => {
         const ds = drive(), D = RV.drive, done = get('localStorage', LAST) === U.toDateStr(new Date());
@@ -190,7 +191,8 @@
           : ds.connected ? 'Open Groundwork from your Home Screen and back up to Google Drive there. Your contacts come back on their own.'
             : 'Open Groundwork from your Home Screen and tap Restore a Groundwork backup.';
         box.replaceChildren(...[
-          h('p', { class: 'muted', style: { marginTop: 0 } }, n ? 'About a minute. Your contacts come with you.' : 'It takes a few seconds.'),
+          h('p', { class: 'muted', style: { marginTop: 0 } }, chrome ? (n ? 'About a minute. Your contacts come with you.' : 'It takes a few seconds.')
+            : n ? 'As an app on your phone, your contacts stay put. It takes about a minute.' : 'It takes a few seconds.'),
           h('ol', { class: 'a2steps' },
             ...(chrome ? [backup,
               h('li', null, num(1), h('div', { class: 'a2b' }, h('span', { class: 'a2t' }, 'Open Groundwork in ', h('b', null, 'Chrome'), ' and tap ', h('b', null, 'Install'), '.'),
@@ -200,7 +202,7 @@
               h('li', null, num(1), h('span', { class: 'a2t' }, 'Tap ', h('span', { class: 'a2ic', role: 'img', 'aria-label': 'Share' }, icon('share', 17)), h('b', null, 'Share'), ' in Safari’s toolbar.')),
               h('li', null, num(2), h('span', { class: 'a2t' }, 'Scroll down, tap ', h('b', null, 'Add to Home Screen'), ', then ', h('b', null, 'Add'), '.')),
               h('li', null, num(3), h('span', { class: 'a2t' }, last))]).filter(Boolean)),
-          chrome ? null : h('div', { class: 'a2note small' }, 'From then on, open it from the Home Screen icon. Removing the icon also removes what’s stored on this phone, so back up before you do.'),
+          chrome ? null : h('div', { class: 'a2note small' }, 'Good to know: the Home Screen app keeps its own copy, so back up before you ever remove its icon.'),
           h('div', { class: 'actions' }, h('button', { class: 'btn block', type: 'button', onclick: () => close() }, 'Done'))].filter(Boolean));
       };
       draw();
@@ -208,5 +210,57 @@
     });
   }
 
-  RV.safety = { nudgeDue, iosBrowser, droidKind, droidDue, backupCard, homeScreenCard, stepsSheet };
+  // ---------- v2.68 (sandbox): the install ribbon (design-doc 95) ----------
+  // A see-through ink strip under the title on every tab screen while Groundwork runs in a browser tab, so the move to
+  // the Home Screen isn't only on Today. Not on a screen showing the Home Screen card (Today, until Later).
+  // iPhone: with no current backup it says "Keep your contacts safe · add to Home Screen"; with a Drive connection or a
+  // backup in the last 14 days, "Groundwork works best from your Home Screen". Tap: the steps sheet. Swiped away
+  // (up or sideways): hidden for the rest of the day.
+  // Android: installing doesn't change where the data lives, so it never says "safe": "works best installed" (Install
+  // prompt) or "works best from Chrome" (the Chrome steps); it follows the Android card's timing, and a swipe counts as
+  // its Not now.
+  const RIB_HID = 'rvapp.ribbonHid';
+  // the happy pot from the app icon, without its green ground (brand guide 3)
+  const POT = '<path d="M50 39 V22" stroke="#A9D08E" stroke-width="5" stroke-linecap="round"/><path d="M50 30 C39 30 32 24 31 14 C42 14 50 20 50 30 Z" fill="#A9D08E"/><path d="M50 25 C61 25 68 19 69 9 C58 9 50 15 50 25 Z" fill="#CFE6B4"/><rect x="20" y="37" width="60" height="13" rx="5.5" fill="#9C4A30"/><path d="M24.5 48 H75.5 L69.8 85 Q69 89.5 64.5 89.5 H35.5 Q31 89.5 30.2 85 Z" fill="#B4583A"/><path d="M35 64 Q38.5 59 42 64M58 64 Q61.5 59 65 64M43.5 72 Q50 78 56.5 72" stroke="#1F1D1A" stroke-width="3.6" fill="none" stroke-linecap="round"/>';
+  function pot() { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('class', 'ribbon-pot'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = POT; return s; }
+  function backedUp(today) {
+    const ds = drive();
+    if (ds.connected && ds.tokenOk) return true;
+    const last = get('localStorage', LAST);
+    return !!last && days(today, last) < 14;
+  }
+  function ribbonKind(today) { // 'ios' | 'install' | 'chrome' | null
+    if (iosBrowser()) return get('localStorage', RIB_HID) === today ? null : 'ios';
+    const d = droidKind();
+    return d && droidDue({ later: get('localStorage', DROID_LATER), n: +get('localStorage', DROID_N) || 0, today }) ? d : null;
+  }
+  function ribbon() {
+    const today = RV.util.toDateStr(new Date());
+    const kind = ribbonKind(today);
+    if (!kind) return null;
+    const { h, icon } = RV.dom;
+    const b = (t) => h('b', null, t);
+    const words = kind === 'ios' ? (backedUp(today) ? ['Groundwork works best from your ', b('Home Screen')] : [b('Keep your contacts safe'), ' · add to Home Screen'])
+      : kind === 'install' ? ['Groundwork works best ', b('installed')] : ['Groundwork works best from ', b('Chrome')];
+    const hide = () => {
+      if (kind === 'ios') set('localStorage', RIB_HID, today);
+      else { set('localStorage', DROID_LATER, today); set('localStorage', DROID_N, String((+get('localStorage', DROID_N) || 0) + 1)); }
+      el.remove();
+    };
+    const tap = async () => {
+      if (kind === 'ios') return stepsSheet();
+      if (kind === 'chrome') return stepsSheet('chrome');
+      const e = promptEv; if (!e) return;
+      try { await e.prompt(); const c = await e.userChoice; if (c && c.outcome === 'accepted') { promptEv = null; el.remove(); } } catch (err) { /* ignore */ }
+    };
+    const el = h('div', { class: 'ribbon', role: 'region', 'aria-label': kind === 'ios' ? 'Home Screen' : 'Install' },
+      h('button', { class: 'ribbon-in', type: 'button', onclick: tap },
+        pot(),
+        h('span', { class: 'ribbon-t' }, ...words),
+        icon('right', 18)));
+    if (RV.swipe) RV.swipe.away(el, hide, { up: true });
+    return el;
+  }
+
+  RV.safety = { nudgeDue, iosBrowser, droidKind, droidDue, backupCard, homeScreenCard, stepsSheet, ribbon, ribbonKind };
 })(typeof window !== 'undefined' ? window : globalThis);
