@@ -157,9 +157,16 @@
       const pt = RV.geo.pointOf(x.it.rv);
       if (map && pt) {
         const br = box.getBoundingClientRect(), cr = card.getBoundingClientRect();
-        const covered = Math.max(0, Math.min(br.height - 120, br.bottom - cr.top)); // how much of the map the card covers
+        const covered = coveredBy(br, cr); // how much of the map the card covers
         map.easeTo({ center: [pt.lng, pt.lat], zoom: PICKZ, padding: { top: 56, bottom: covered + 56 + 74, left: 0, right: 0 }, duration: 700 });
       }
+    }
+    // v2.70.1: where the card will rest, not where it is mid-slide (it rises from below, so its top read too low and the
+    // shape was fitted partly under the card)
+    function coveredBy(br) {
+      const bottom = parseFloat(getComputedStyle(card).bottom) || 0; // the resting place; the slide is a transform
+      const top = root.innerHeight - bottom - card.offsetHeight;
+      return Math.max(0, Math.min(br.height - 120, br.bottom - top));
     }
     function unpick() { if (sel) sel.classList.remove('sel'); sel = null; selArea = ''; paintAreaFocus(); card.hidden = true; if (opts.onCard) opts.onCard(false); if (map) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); }
     // ---------- v2.66: areas on the map, like plants: always there (faint, under the pins), tap one for its card ----------
@@ -269,7 +276,7 @@
       const b = A.bounds(s.pts);
       if (map && b) {
         const br = box.getBoundingClientRect(), cr = card.getBoundingClientRect();
-        const covered = Math.max(0, Math.min(br.height - 120, br.bottom - cr.top));
+        const covered = coveredBy(br, cr);
         map.fitBounds(b, { padding: { top: 60, bottom: covered + 40, left: 30, right: 30 }, maxZoom: 17, duration: 700 });
       }
     }

@@ -55,7 +55,7 @@ with sync_playwright() as p:
     check(card.is_visible() and 'Lakeview' in card.inner_text() and '2 people' in card.inner_text(), 'tapping an area brings up its card (%s)' % card.inner_text().replace('\n', ' | '))
     check(card.locator('a:has-text("See people")').get_attribute('href') == '#/rvs/area/Lakeview' and card.locator('a:has-text("All areas")').get_attribute('href') == '#/areas', 'See people and All areas')
     check(card.locator('.actile').all_inner_texts() == ['Edit shape', 'Rename', 'Merge', 'Remove'] and card.locator('.ambtn').count() == 0, 'v2.69: its actions on the card, no ⋯ (%s)' % card.locator('.actile').all_inner_texts())
-    check(ev(gm + ".getZoom()") > 14, 'the map zooms to the area')
+    zz = ev(gm + ".getZoom()"); check(zz > 13, 'the map zooms to the area (%s)' % zz)
     pg.screenshot(path=f'{OUT}/a0-card.png')
     pg.click('.gcard.acard2 .scgrab'); time.sleep(0.4)
     check(pg.locator('.gcard.acard2').count() == 0 or pg.locator('.gcard').is_hidden(), 'the card closes')
@@ -181,6 +181,10 @@ with sync_playwright() as p:
     check(location_hash(pg) == '#/areas' and pg.locator('.gcard.acard2:not([hidden]) .scn b').inner_text() == 'Weston' and pg.locator('.apanel').is_hidden(), 'tapping it brings up Weston’s card on this page, the list tucked away')
     onw = ev("(() => { const m = document.querySelector('.apage .gmap').gmapMap(), b = RV.areas.bounds(RV.areas.shapeOf(RV.store.S.settings, 'Weston').pts), v = m.getBounds(); return v.contains([(b[0][0]+b[1][0])/2, (b[0][1]+b[1][1])/2]); })()")
     check(onw, 'and the map is on Weston')
+    fitok = ev("""(() => { const m = document.querySelector('.apage .gmap').gmapMap(), sh = RV.areas.shapeOf(RV.store.S.settings, 'Weston').pts;
+      const ys = sh.map(p => m.project(p).y), box = document.querySelector('.apage .gmap').getBoundingClientRect(), card = document.querySelector('.gcard.acard2').getBoundingClientRect();
+      return Math.max(...ys) + box.top <= card.top + 2 && Math.min(...ys) + box.top >= box.top - 2; })()""")
+    check(fitok, 'v2.70.1: the whole shape sits in the map above the card')
     pg.screenshot(path=f'{OUT}/a3b-row-to-map.png')
     pg.click('.gcard.acard2 .scall'); time.sleep(0.4)
     check(pg.locator('.apanel').is_visible() and pg.locator('.gcard.acard2:not([hidden])').count() == 0, 'All areas closes the card and the list comes back')
