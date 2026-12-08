@@ -121,7 +121,10 @@
   const PICKZ = 16.5; // v2.65: the closeness a tapped plant glides to, the same every time (about street level)
 
   // The map view for Contacts. items: store items; returns {el, refresh, destroy}.
-  function view(items) {
+  // v2.70: opts.areas: the Areas page's own map (no All/Today chip or Edit areas; opens on every shape; a tapped area's card
+  // stays on this page); opts.onCard(up) when a card comes or goes; opts.onChange() after a change made on a card
+  function view(items, opts) {
+    opts = opts || {};
     const { h, icon } = RV.dom;
     const UI = RV.ui, L = RV.logic, G = RV.garden, P = RV.plant, S = RV.store.S;
     const box = h('div', { class: 'gmap', role: 'region', 'aria-label': 'Map of your contacts' });
@@ -134,7 +137,7 @@
     const chip = h('button', { class: 'gmap-chip', type: 'button', 'aria-pressed': 'false', onclick: () => { todayOnly = !todayOnly; paintChip(); paintMarkers(); } });
     const locate = h('button', { class: 'gmap-loc', type: 'button', 'aria-label': 'Show where I am', onclick: () => findMe() }, icon('navigation', 18));
     // v2.66: Edit areas opens the Areas page (rename, merge, draw); the shapes themselves always show on the map
-    const editAreas = RV.areasPage ? h('a', { class: 'gmap-areas', href: '#/areas' }, icon('shape', 18), 'Edit ' + UI.lbl('neighborhood').toLowerCase() + 's') : null;
+    const editAreas = RV.areasPage && !opts.areas ? h('a', { class: 'gmap-areas', href: '#/areas' }, icon('shape', 18), 'Edit ' + UI.lbl('neighborhood').toLowerCase() + 's') : null;
     function paintChip() {
       const today = todayIds();
       const n = live().filter((x) => today.has(x.it.rv.id) && RV.geo.pointOf(x.it.rv)).length;
@@ -145,6 +148,7 @@
       if (sel) sel.classList.remove('sel');
       if (selArea) { selArea = ''; paintAreaFocus(); }
       const m = markers.get(x.it.rv.id); sel = m ? m.getElement() : null; if (sel) sel.classList.add('sel');
+      if (opts.onCard) opts.onCard(true);
       // v2.65: the glass status card (as in the garden), and the map glides to the same closeness every time,
       // the plant in the middle of the map the card leaves open
       const dirs = h('button', { class: 'btn', type: 'button', onclick: () => UI.openNav(UI.navTarget(x.it.rv)) }, icon('navigation', 16), 'Directions');
@@ -157,7 +161,7 @@
         map.easeTo({ center: [pt.lng, pt.lat], zoom: PICKZ, padding: { top: 56, bottom: covered + 56 + 74, left: 0, right: 0 }, duration: 700 });
       }
     }
-    function unpick() { if (sel) sel.classList.remove('sel'); sel = null; selArea = ''; paintAreaFocus(); card.hidden = true; if (map) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); }
+    function unpick() { if (sel) sel.classList.remove('sel'); sel = null; selArea = ''; paintAreaFocus(); card.hidden = true; if (opts.onCard) opts.onCard(false); if (map) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); }
     // ---------- v2.66: areas on the map, like plants: always there (faint, under the pins), tap one for its card ----------
     let selArea = '', areaLabels = [];
     const A = RV.areas;
@@ -199,7 +203,7 @@
         h('button', { class: 'btn', type: 'button', onclick: () => show('main') }, 'Cancel'),
         h('button', { class: 'btn primary' + (danger ? ' danger' : ''), type: 'submit' }, label));
       const head = (t, sub) => h('div', { class: 'sch' }, h('div', { class: 'scn' }, h('b', null, t), sub ? h('span', null, sub) : null));
-      const after = (keep) => { paintAreas(); if (keep && A.shapeOf(S.settings, keep)) pickArea(keep); else unpick(); };
+      const after = (keep) => { paintAreas(); if (keep && A.shapeOf(S.settings, keep)) pickArea(keep); else unpick(); if (opts.onChange) opts.onChange(); };
       const m = mode && mode.m ? mode.m : mode;
       if (m === 'rename') {
         const inp = h('input', { type: 'text', class: 'acname', value: name, 'aria-label': 'Name', autocomplete: 'off' });
@@ -244,11 +248,11 @@
         head(name, (n ? ppl : 'No one yet') + (lastV ? ' · last visit ' + RV.util.relTime(lastV) : '')),
         h('a', { class: 'btn primary acsee', href: '#/rvs/area/' + encodeURIComponent(name) }, 'See people'),
         h('div', { class: 'actiles' },
-          tile('shape', 'Edit shape', () => { unpick(); AP.draw(name, () => paintAreas()); }),
+          tile('shape', 'Edit shape', () => { unpick(); AP.draw(name, () => { paintAreas(); if (opts.onChange) opts.onChange(); }); }),
           tile('edit', 'Rename', () => show('rename')),
           RV.store.neighborhoods().length > 1 ? tile('shuffle', 'Merge', () => show('merge')) : null,
           tile('trash', 'Remove', () => show('remove'))),
-        h('a', { class: 'scall', href: '#/areas' }, 'All ' + lw + 's', icon('right', 16)),
+        opts.areas ? h('button', { class: 'scall', type: 'button', onclick: () => unpick() }, 'All ' + lw + 's', icon('right', 16)) : h('a', { class: 'scall', href: '#/areas' }, 'All ' + lw + 's', icon('right', 16)),
       ];
     }
     function pickArea(name) {
@@ -261,6 +265,7 @@
       const tb = document.querySelector('.tabbar');
       card.style.bottom = (tb && !document.body.classList.contains('tabs-away') ? tb.offsetHeight : 0) + 'px';
       card.hidden = false; card.classList.remove('up'); void card.offsetHeight; card.classList.add('up');
+      if (opts.onCard) opts.onCard(true);
       const b = A.bounds(s.pts);
       if (map && b) {
         const br = box.getBoundingClientRect(), cr = card.getBoundingClientRect();
@@ -296,7 +301,7 @@
           map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: 90, bottom: 120, left: 40, right: 40 }, maxZoom: 16, duration: 0 });
         }
       }
-      if (!pts.length && !todayOnly) { msg.textContent = 'Geotag a contact or add addresses to see them here.'; msg.hidden = false; } else msg.hidden = true;
+      if (!pts.length && !todayOnly && !opts.areas) { msg.textContent = 'Geotag a contact or add addresses to see them here.'; msg.hidden = false; } else msg.hidden = true;
     }
     function putYou(ll) {
       if (!map) return;
@@ -317,7 +322,7 @@
       }, fail, { enableHighAccuracy: !o.quiet, timeout: o.quiet ? 10000 : 15000, maximumAge: o.quiet ? 60000 : 0 });
     }
     const mapEl = h('div', { class: 'gmap-canvas' });
-    box.append(...[mapEl, chip, editAreas, locate, msg, card].filter(Boolean));
+    box.append(...[mapEl, opts.areas ? null : chip, editAreas, locate, msg, card].filter(Boolean));
     paintChip();
     (async () => {
       if (navigator.onLine === false) { msg.textContent = 'The map needs a connection.'; msg.hidden = false; return; }
@@ -329,8 +334,9 @@
         const first = live().map((x) => RV.geo.pointOf(x.it.rv)).find(Boolean);
         // where to begin: the view you left, else where you are, else your first pin
         const fa = focusNext && A ? A.shapeOf(S.settings, focusNext) : null, fb = fa ? A.bounds(fa.pts) : null;
-        const at = (fb ? { center: [(fb[0][0] + fb[1][0]) / 2, (fb[0][1] + fb[1][1]) / 2], zoom: 15 } : null) || lastView || (hereOk ? { center: lastHere.ll, zoom: 15 } : null) || (first ? { center: [first.lng, first.lat], zoom: 13 } : { center: [-121.29, 37.96], zoom: 11 });
-        let settled = !!(fb || lastView || hereOk); // false: still looking for you, so pins may set the view
+        const allB = opts.areas && !fb && A ? A.list(S.settings).reduce((u, x) => { const bb = A.bounds(x.pts); return bb ? (u ? [[Math.min(u[0][0], bb[0][0]), Math.min(u[0][1], bb[0][1])], [Math.max(u[1][0], bb[1][0]), Math.max(u[1][1], bb[1][1])]] : bb) : u; }, null) : null;
+        const at = (allB ? { center: [(allB[0][0] + allB[1][0]) / 2, (allB[0][1] + allB[1][1]) / 2], zoom: 14 } : null) || (fb ? { center: [(fb[0][0] + fb[1][0]) / 2, (fb[0][1] + fb[1][1]) / 2], zoom: 15 } : null) || lastView || (hereOk ? { center: lastHere.ll, zoom: 15 } : null) || (first ? { center: [first.lng, first.lat], zoom: 13 } : { center: [-121.29, 37.96], zoom: 11 });
+        let settled = !!(allB || fb || lastView || hereOk); // false: still looking for you, so pins may set the view
         map = new lib.Map({ container: mapEl, style, center: at.center, zoom: at.zoom, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false });
         map.touchZoomRotate.disableRotation();
         map.on('click', (e) => {
@@ -338,7 +344,7 @@
           const f = map.getLayer('g-areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['g-areas-fill'] })[0] : null;
           if (f) pickArea(f.properties.name);
         });
-        map.on('moveend', () => { if (map) { const c = map.getCenter(); lastView = { center: [c.lng, c.lat], zoom: map.getZoom() }; } });
+        map.on('moveend', () => { if (map && !opts.areas) { const c = map.getCenter(); lastView = { center: [c.lng, c.lat], zoom: map.getZoom() }; } });
         // a hand on the map ends the search for a starting view
         map.on('dragstart', () => { settled = true; });
         map.on('zoomstart', (e) => { if (e && e.originalEvent) settled = true; });
@@ -350,6 +356,7 @@
             paintAreas();
           }
           paintMarkers(false);
+          if (allB) map.fitBounds(allB, { padding: { top: 60, bottom: 260, left: 40, right: 40 }, maxZoom: 16, duration: 0 });
           if (fb) { const n = focusNext; focusNext = null; pickArea(n); }
           else focusNext = null;
           if (hereOk) putYou(lastHere.ll);
@@ -363,16 +370,15 @@
     })();
     box.gmapMap = () => map; // for tests
     box.gmapArea = (n) => pickArea(n); // for tests
-    return { el: box, refresh() { paintMarkers(false); paintAreas(); }, destroy() { open = false; if (map) { map.remove(); map = null; } } };
+    return { el: box, refresh() { paintMarkers(false); paintAreas(); }, pickArea, unpick, destroy() { open = false; if (map) { map.remove(); map = null; } } };
   }
 
-  // v2.67 (sandbox): open the Interested map on one area, its card up (false when that can't be shown)
-  function showArea(name, count) {
+  // v2.70: open the Areas page's map on one area, its card up (false when that can't be shown: no shape)
+  function showArea(name) {
     const A2 = RV.areas, S2 = RV.store.S;
-    if (!A2 || !A2.shapeOf(S2.settings, name) || !count || S2.settings.garden === false) return false;
+    if (!A2 || !A2.shapeOf(S2.settings, name)) return false;
     focusNext = name;
-    try { localStorage.setItem('rvapp.rvsView', 'map'); } catch (e) { /* ignore */ }
-    location.hash = '#/rvs';
+    if (location.hash === '#/areas') { if (RV.app) RV.app.render(); } else location.hash = '#/areas';
     return true;
   }
   RV.gmap = { view, showArea, restyle, THEMES, loadLib, baseStyle, isDark, placeMissing, _view: () => lastView, _forget: () => { lastView = null; lastHere = null; } };

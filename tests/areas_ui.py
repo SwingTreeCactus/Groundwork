@@ -10,6 +10,9 @@ class Q(http.server.SimpleHTTPRequestHandler):
 socketserver.TCPServer.allow_reuse_address = True
 s = socketserver.TCPServer(('127.0.0.1', PORT), functools.partial(Q, directory=ROOT)); threading.Thread(target=s.serve_forever, daemon=True).start()
 ok = 0; bad = 0
+def location_hash(pg):
+    return pg.evaluate('location.hash')
+
 def check(c, label):
     global ok, bad
     print(('  ok   ' if c else '  FAIL ') + label)
@@ -61,12 +64,19 @@ with sync_playwright() as p:
     pg.goto(base + '#/areas'); pg.wait_for_selector('.apage')
     rows = pg.locator('.arow').all_inner_texts()
     check(any('Lakeview' in r and '2 people' in r for r in rows) and any('Oak Park' in r and 'no shape yet' in r and 'Draw' in r for r in rows), 'areas listed: a shape’s thumbnail, or no shape and Draw (%s)' % rows)
-    check(pg.locator('.arow:has-text("Lakeview") svg.athumb path').count() == 1 and pg.locator('.aovbox svg.aover path').count() == 1, 'Lakeview’s shape is drawn on its row and in the overview')
+    am = "document.querySelector('.apage .gmap').gmapMap()"
+    pg.wait_for_function(am + " && " + am + ".loaded() && " + am + ".getSource('g-areas')", timeout=20000); time.sleep(0.8)
+    check(pg.locator('.aovbox').count() == 0 and ev(am + ".getSource('g-areas').serialize().data.features.length") == 1, 'v2.70: the page is the map, with the area shapes on it (no drawing)')
+    check(pg.locator('.arow:has-text("Lakeview") .aswatch:not(.none)').count() == 1 and pg.locator('.arow:has-text("Oak Park") .aswatch.none').count() == 1, 'the list marks which areas have a shape')
+    check(pg.locator('.apanel .aphead').inner_text().startswith('2 areas') and pg.locator('.adrawbtn').count() == 1, 'the list is in a panel at the foot; Draw is in the title bar')
+    pg.click('.aphead'); time.sleep(0.3)
+    check('open' in pg.locator('.apanel').get_attribute('class'), 'the panel pulls up')
+    pg.click('.aphead'); time.sleep(0.3)
     check(pg.locator('.tab[aria-current="page"]').inner_text().strip() == 'Interested', 'the page belongs to the Interested tab')
     pg.screenshot(path=f'{OUT}/a1-page.png')
 
     # ---- draw a new shape by tapping (Draw on the map), named at the end ----
-    pg.click('.aovbox'); pg.wait_for_selector('.aedit')
+    pg.click('.adrawbtn'); pg.wait_for_selector('.aedit')
     pg.wait_for_function("document.querySelector('.aedit').aeditApi.map() && document.querySelector('.aedit').aeditApi.map().getSource('ae-areas')", timeout=20000)
     api = "document.querySelector('.aedit').aeditApi"
     check(pg.locator('.ae-head h1').inner_text() == 'New area' and pg.locator('.ae-how').count() == 0 and pg.locator('.ae-cross').count() == 0, 'a new area: no Tap / Crosshair switch')
@@ -137,7 +147,7 @@ with sync_playwright() as p:
     r = ev("({ a: RV.store.rvById(window.__ids.a).neighborhood, b: RV.store.rvById(window.__ids.b).neighborhood })")
     check(r == {'a': 'Oak Park', 'b': 'Lakeview'}, 'only the ticked contact moved (%s)' % r)
     check(pg.locator('.asort').count() == 1 and 'Sort 1 contact' in pg.locator('.asort').inner_text(), 'the Areas page offers to sort the one left over')
-    check(pg.locator('.arow:has-text("Oak Park") svg.athumb').count() == 1 and pg.locator('.arow:has-text("Oak Park") button:has-text("Draw")').count() == 0, 'Oak Park now shows its shape, no Draw')
+    check(pg.locator('.arow:has-text("Oak Park") .aswatch:not(.none)').count() == 1 and pg.locator('.arow:has-text("Oak Park") button:has-text("Draw")').count() == 0, 'Oak Park now shows its shape, no Draw')
     check(pg.locator('.toast:has-text("drawn")').count() == 0, 'no Undo message after drawing')
 
     # ---- Draw on an area that has contacts: opens on them, name set; the contacts-inside check ----
@@ -162,26 +172,27 @@ with sync_playwright() as p:
     check('All 2 of Weston’s contacts are inside' in pg.locator('.ae-msg').inner_text(), 'and when all are inside (%s)' % pg.locator('.ae-msg').inner_text())
     pg.screenshot(path=f'{OUT}/a3-weston.png')
     pg.click('.ae-btns button:has-text("Save")'); time.sleep(0.6)
-    check(pg.locator('.aedit').count() == 0 and pg.locator('.arow:has-text("Weston") svg.athumb').count() == 1, 'Save goes back to the Areas page with Weston’s shape')
+    check(pg.locator('.aedit').count() == 0 and pg.locator('.arow:has-text("Weston") .aswatch:not(.none)').count() == 1, 'Save goes back to the Areas page with Weston’s shape')
 
-    # ---- tapping a shaped area's row opens the map on it (v2.67 sandbox) ----
+    # ---- v2.70: tapping a shaped area's row brings up its card right here ----
     check(pg.locator('.arow:has-text("Weston") .amore').count() == 1, 'a shaped area’s row has ⋯ for its options')
-    pg.click('.arow:has-text("Weston") .amain')
-    pg.wait_for_function("location.hash === '#/rvs' && document.querySelector('.gmap') && document.querySelector('.gmap').gmapMap() && document.querySelector('.gmap').gmapMap().loaded()", timeout=20000); time.sleep(1.2)
-    check(pg.locator('.gcard.acard2:not([hidden]) .scn b').inner_text() == 'Weston', 'tapping it opens the Interested map with Weston’s card up')
-    onw = ev("(() => { const m = document.querySelector('.gmap').gmapMap(), b = RV.areas.bounds(RV.areas.shapeOf(RV.store.S.settings, 'Weston').pts), v = m.getBounds(); return v.contains([(b[0][0]+b[1][0])/2, (b[0][1]+b[1][1])/2]); })()")
+    pg.wait_for_function(am + " && " + am + ".loaded()", timeout=20000)
+    pg.click('.arow:has-text("Weston") .amain'); time.sleep(1.2)
+    check(location_hash(pg) == '#/areas' and pg.locator('.gcard.acard2:not([hidden]) .scn b').inner_text() == 'Weston' and pg.locator('.apanel').is_hidden(), 'tapping it brings up Weston’s card on this page, the list tucked away')
+    onw = ev("(() => { const m = document.querySelector('.apage .gmap').gmapMap(), b = RV.areas.bounds(RV.areas.shapeOf(RV.store.S.settings, 'Weston').pts), v = m.getBounds(); return v.contains([(b[0][0]+b[1][0])/2, (b[0][1]+b[1][1])/2]); })()")
     check(onw, 'and the map is on Weston')
     pg.screenshot(path=f'{OUT}/a3b-row-to-map.png')
-    pg.goto(base + '#/areas'); pg.wait_for_selector('.arow')
+    pg.click('.gcard.acard2 .scall'); time.sleep(0.4)
+    check(pg.locator('.apanel').is_visible() and pg.locator('.gcard.acard2:not([hidden])').count() == 0, 'All areas closes the card and the list comes back')
 
     # ---- v2.69: a drawn area's options are its card on the map ----
     def to_card(n):
-        pg.goto(base + '#/areas'); pg.wait_for_selector('.arow')
-        pg.click('.arow:has(.amain b:text-is("%s")) .amore' % n)
-        pg.wait_for_function("location.hash === '#/rvs' && document.querySelector('.gmap') && document.querySelector('.gmap').gmapMap() && document.querySelector('.gmap').gmapMap().loaded()", timeout=20000); time.sleep(1.2)
+        pg.goto(base + '#/home'); pg.goto(base + '#/areas'); pg.wait_for_selector('.arow')
+        pg.wait_for_function(am + " && " + am + ".loaded()", timeout=20000)
+        pg.click('.arow:has(.amain b:text-is("%s")) .amore' % n); time.sleep(1.2)
         return pg.locator('.gcard.acard2:not([hidden])')
     card = to_card('Lakeview')
-    check(card.locator('.scn b').inner_text() == 'Lakeview' and pg.locator('.sheet .aopts').count() == 0, '⋯ on a drawn area opens its card on the map, not a sheet')
+    check(card.locator('.scn b').inner_text() == 'Lakeview' and pg.locator('.sheet .aopts').count() == 0 and location_hash(pg) == '#/areas', '⋯ on a drawn area opens its card on this page\'s map, not a sheet')
     check(card.locator('.actile').all_inner_texts() == ['Edit shape', 'Rename', 'Merge', 'Remove'], 'the card: Edit shape, Rename, Merge, Remove (%s)' % card.locator('.actile').all_inner_texts())
     check(pg.locator('.apreview').count() == 0, 'no sketch anywhere')
     pg.screenshot(path=f'{OUT}/a4-card-actions.png')

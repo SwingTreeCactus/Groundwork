@@ -151,7 +151,7 @@
   function options(name, after) {
     const { h, icon, UI, ST, S, A } = ctx();
     const shaped = !!A.shapeOf(S.settings, name);
-    if (shaped && RV.gmap && RV.gmap.showArea && RV.gmap.showArea(name, live().length)) return;
+    if (shaped && RV.gmap && RV.gmap.showArea && navigator.onLine !== false && RV.gmap.showArea(name)) return;
     const look = A.lookAlike(ST.neighborhoods(), name);
     const opt = (ic, title, sub, fn, cls) => h('button', { class: 'opt aopt' + (cls ? ' ' + cls : ''), type: 'button', onclick: fn }, icon(ic, 20), h('div', null, h('div', null, title), sub ? h('div', { class: 'sub' }, sub) : null));
     UI.sheet(name, (close) => {
@@ -196,41 +196,73 @@
   }
 
   // ---------- the page ----------
+  // v2.70 (design-doc 97): the page is the map. Every area's real shape on the streets, with your plants; tap one
+  // for its card right here (See people, Edit shape, Rename, Merge, Remove). The list sits in a glass panel at the
+  // foot that pulls up; Draw (a new area) is in the title bar. With no connection, the drawing comes back.
   function screen() {
     const { h, icon, ST, S, A, lbl } = ctx();
-    const box = h('div', { class: 'apage' });
+    const box = h('div', { class: 'apage amap' });
+    const panel = h('section', { class: 'apanel', 'aria-label': 'Your ' + word() + 's' });
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    let mapView = null, open = false;
+    // fills the screen between the title bar and the tabs
+    const fit = () => { const tb = document.querySelector('.tabbar'); box.style.bottom = (tb && !tb.hidden ? tb.offsetHeight : 0) + 'px'; };
+    document.body.classList.add('amap-on');
+    const pickRow = (n) => {
+      if (A.shapeOf(S.settings, n) && mapView) { setOpen(false); mapView.pickArea(n); }
+      else options(n, paint);
+    };
+    function setOpen(v) { open = v; panel.classList.toggle('open', v); }
     function paint() {
       const names = ST.neighborhoods();
-      const pic = overview(360, 170);
-      const top = h('button', { class: 'aovbox' + (pic ? '' : ' empty'), type: 'button', onclick: () => draw('', paint) },
-        pic || h('span', { class: 'aovempty' }, icon('shape', 26), h('span', null, 'Draw your ' + word() + 's on the map. Contacts inside a shape join it.')),
-        h('span', { class: 'aovgo' }, icon('shape', 15), 'Draw on the map'));
       const rows = names.map((n) => {
         const shaped = !!A.shapeOf(S.settings, n);
         const look = A.lookAlike(names, n);
-        const away = !!look && keeper(n, look) === look; // the look-alike that would merge into the other
+        const away = !!look && keeper(n, look) === look;
         const sub = people(countIn(n)) + (away ? ' · same as ' + look + '?' : shaped ? '' : ' · no shape yet');
         const act = away ? h('button', { class: 'btn sm amerge-btn', type: 'button', onclick: () => merge(n, paint) }, 'Merge')
-          : !shaped ? h('button', { class: 'btn sm', type: 'button', onclick: () => draw(n, paint) }, 'Draw')
-            : null;
+          : !shaped ? h('button', { class: 'btn sm', type: 'button', onclick: () => draw(n, paint) }, 'Draw') : null;
+        const col = shaped ? A.colorOf(S.settings, n) : '';
         return h('div', { class: 'arow' },
-          h('button', { class: 'amain', type: 'button', onclick: () => { if (!(shaped && RV.gmap && RV.gmap.showArea && RV.gmap.showArea(n, live().length))) options(n, paint); } }, thumb(n),
-            h('span', { class: 't' }, h('b', null, n), h('span', null, sub)),
-            act || shaped ? null : icon('right', 18)),
+          h('button', { class: 'amain', type: 'button', onclick: () => pickRow(n) },
+            h('span', { class: 'aswatch' + (shaped ? '' : ' none'), style: shaped ? { borderColor: col, background: col + '33' } : null }),
+            h('span', { class: 't' }, h('b', null, n), h('span', null, sub))),
           act,
-          // v2.67 (sandbox): a shaped area's row opens the map on it, so rename, merge and remove sit behind ⋯
-          shaped || act ? h('button', { class: 'amore', type: 'button', 'aria-label': 'More for ' + n + ': rename, merge, remove', onclick: () => options(n, paint) }, icon('more', 20)) : null);
+          h('button', { class: 'amore', type: 'button', 'aria-label': 'More for ' + n + ': rename, merge, remove', onclick: () => pickRow(n) }, icon('more', 20)));
       });
       const m = A.list(S.settings).length ? A.moves(S.settings, live(), RV.geo.pointOf) : { move: [] };
-      box.replaceChildren(...[
-        top,
-        names.length ? h('div', { class: 'alist' }, rows) : h('p', { class: 'muted aempty' }, 'No ' + word() + 's yet. Add one, or draw one on the map.'),
+      const head = h('button', { class: 'aphead', type: 'button', 'aria-expanded': String(open), onclick: () => setOpen(!open) },
+        h('i', { class: 'apgrab' }),
+        h('span', { class: 'aptitle' }, h('b', null, names.length ? names.length + ' ' + word() + (names.length === 1 ? '' : 's') : 'No ' + word() + 's yet'),
+          h('span', null, open ? 'Pull down for the map' : names.length > 3 ? 'Pull up for all' : '')));
+      panel.replaceChildren(head, h('div', { class: 'apbody' }, ...[
+        names.length ? h('div', { class: 'alist' }, rows) : h('p', { class: 'muted aempty' }, 'Draw one on the map, or add one by name.'),
         m.move.length ? h('button', { class: 'btn asort', type: 'button', onclick: () => sort(null, paint) }, 'Sort ' + m.move.length + ' ' + (m.move.length === 1 ? 'contact' : 'contacts') + ' into ' + word() + 's') : null,
         h('button', { class: 'btn anew', type: 'button', onclick: () => newArea(paint) }, icon('plus', 18), 'New ' + word()),
-      ].filter(Boolean));
+      ].filter(Boolean)));
+      if (mapView) mapView.refresh();
+    }
+    // pull the panel up or down
+    let y0 = null;
+    panel.addEventListener('pointerdown', (e) => { if (e.target.closest('.aphead')) y0 = e.clientY; });
+    panel.addEventListener('pointerup', (e) => { if (y0 == null) return; const d = e.clientY - y0; y0 = null; if (d < -30) setOpen(true); else if (d > 30) setOpen(false); });
+    if (offline || !RV.gmap) {
+      const pic = overview(360, 220);
+      box.classList.add('aoff');
+      box.append(h('div', { class: 'aovbox' + (pic ? '' : ' empty') }, pic || h('span', { class: 'aovempty' }, icon('shape', 26), h('span', null, 'Draw your ' + word() + 's on the map. Contacts inside a shape join it.'))),
+        h('p', { class: 'muted small aofftext' }, 'The map needs a connection. Here’s a drawing of your ' + word() + 's.'), panel);
+      setOpen(true);
+    } else {
+      mapView = RV.gmap.view(RV.store.items(), { areas: true, onCard: (up) => { panel.hidden = up; }, onChange: () => paint() });
+      box.append(mapView.el, panel);
     }
     paint();
-    return { title: lbl('neighborhood') + 's', back: '#/rvs', el: box, update: paint };
+    const onResize = () => fit();
+    root.addEventListener('resize', onResize);
+    requestAnimationFrame(fit);
+    const drawBtn = h('button', { class: 'btn sm adrawbtn', type: 'button', onclick: () => draw('', paint) }, icon('shape', 16), 'Draw');
+    return { title: lbl('neighborhood') + 's', back: '#/rvs', el: box, update: paint, actions: [drawBtn],
+      destroy: () => { document.body.classList.remove('amap-on'); root.removeEventListener('resize', onResize); if (mapView) { mapView.destroy(); mapView = null; } } };
   }
 
   RV.areasPage = { keeper, screen, options, rename, merge, remove, draw, sort, thumb, overview, applyMerge, newArea, countIn, tidy, clash, mergeChoices, shapeNote, removeApply, word };

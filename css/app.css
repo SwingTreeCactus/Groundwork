@@ -2853,3 +2853,29 @@ body.immersive .ribbon-slot { position: fixed; left: 0; right: 0; top: var(--tbh
   :root:not([data-theme="light"]) .gcard.acard2 :is(.aclbl, .acsub, .acpick > span > span) { color: #D8D0C3; }
   :root:not([data-theme="light"]) .gcard.acard2 .acpick b { color: #F7F3EC; }
 }
+/* v2.70 (sandbox, design-doc 97): the Areas page is the map, with the list in a glass panel that pulls up */
+body.amap-on { overflow: hidden; }
+body.amap-on .view { padding-bottom: 0; }
+.apage.amap { position: fixed; left: 0; right: 0; top: var(--tbh, 54px); bottom: 76px; z-index: 1; display: block; padding: 0; gap: 0; }
+.apage.amap > .gmap { position: absolute; inset: 0; height: auto; min-height: 0; border-radius: 0; }
+.apage.amap.aoff { overflow-y: auto; padding: 8px 16px 0; background: var(--bg); }
+.apage.amap.aoff .aovbox { height: 220px; }
+.apage.amap.aoff .apanel { position: static; margin: 10px 0 16px; }
+.aofftext { margin: 8px 2px 0; }
+.apanel { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; max-width: 624px; margin: 0 auto; background: rgba(255, 253, 249, .92); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 24px; padding: 4px 8px 8px; box-shadow: 0 6px 24px rgba(31, 29, 26, .18); display: flex; flex-direction: column; max-height: 46%; }
+.apanel[hidden] { display: none; }
+.apanel.open { max-height: calc(100% - 16px); }
+.aphead { flex: none; border: 0; background: none; font: inherit; color: inherit; padding: 6px 8px 8px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; cursor: pointer; touch-action: none; }
+.apgrab { width: 40px; height: 5px; border-radius: 3px; background: #b8b0a0; align-self: center; }
+.aptitle { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.aptitle b { font-size: 1rem; }
+.aptitle span { font-size: .8rem; color: var(--muted); }
+.apbody { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-bottom: 2px; }
+.apanel .alist { background: transparent; border-radius: 0; }
+.apanel .arow:last-child { border-bottom: 0; }
+.aswatch { flex: none; width: 14px; height: 14px; border-radius: 4px; border: 2px solid; box-sizing: border-box; }
+.aswatch.none { border: 2px dashed var(--line-strong, #b8b0a0); }
+.adrawbtn { display: inline-flex; align-items: center; gap: 6px; }
+:root[data-theme="dark"] .apanel { background: rgba(30, 28, 24, .9); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .apanel { background: rgba(30, 28, 24, .9); } }
+.gcard.acard2 button.scall { border: 0; background: none; padding: 0 8px; font-family: inherit; cursor: pointer; }
