@@ -1,6 +1,10 @@
 """Screen checks for Today and RVs with 14 sample people. Run: python3 tests/screens.py . <screenshot folder>"""
 import http.server, socketserver, threading, functools, sys, json
 from playwright.sync_api import sync_playwright
+
+def osearch(pg):
+    # v2.71.1: the Interested search opens from the magnifier in the title bar
+    if pg.locator('.srchbtn[aria-expanded="false"]').count(): pg.click('.srchbtn')
 ROOT, OUT = sys.argv[1], sys.argv[2]; PORT=8786
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
@@ -108,7 +112,7 @@ with sync_playwright() as p:
     check(pg.locator('.row .rowpin').count() >= 1 and pg.locator('.row-acts.r2 button:has-text("Map")').count() == 0, 'rows show a map pin instead of a Map button')
     pg.goto(base+'#/rvs'); pg.wait_for_selector('.vswitch')
     # filter sheet
-    pg.click('.fbtn'); pg.wait_for_selector('.wheel'); pg.wait_for_timeout(200); shot('filters')
+    osearch(pg); pg.click('.fbtn'); pg.wait_for_selector('.wheel'); pg.wait_for_timeout(200); shot('filters')
     check(pg.locator('.wheel').count()==4, 'four picker wheels')
     w = pg.locator('.wheel').nth(2); bb = w.bounding_box()
     # drag the Area wheel one step left (to the next area)
@@ -138,11 +142,11 @@ with sync_playwright() as p:
     pg.click('.lmeta button:has-text("Clear all")'); pg.wait_for_timeout(100)
     check(pg.locator('.achip').count()==0 and pg.locator('.azrow').count()>=5, 'Clear all brings back everyone')
     # search by street shows the address line
-    pg.fill('input[type=search]','elm'); pg.wait_for_timeout(400); shot('search')
+    osearch(pg); pg.fill('input[type=search]','elm'); pg.wait_for_timeout(400); shot('search')
     check(pg.locator('.row.rv2').count()==1 and pg.locator('.row.rv2 .hit mark').inner_text().lower()=='elm', 'search by street finds Maria and shows the matched address')
-    pg.fill('input[type=search]',''); pg.wait_for_timeout(300)
+    osearch(pg); pg.fill('input[type=search]',''); pg.wait_for_timeout(300)
     # saved views still open
-    pg.click('.fbtn'); pg.wait_for_selector('.fsheet'); pg.click('.fsheet .saved'); pg.wait_for_selector('.sheet h2:has-text("Saved views")')
+    osearch(pg); pg.click('.fbtn'); pg.wait_for_selector('.fsheet'); pg.click('.fsheet .saved'); pg.wait_for_selector('.sheet h2:has-text("Saved views")')
     check(True, 'Saved views opens from the filter page')
     pg.keyboard.press('Escape')
     # detail screen

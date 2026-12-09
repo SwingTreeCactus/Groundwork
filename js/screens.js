@@ -745,6 +745,30 @@
     const chipsBox = h('div', { class: 'achips' });
     const metaEl = h('div', { class: 'lmeta' });
     const listBox = h('div');
+    // v2.71.1 (board O): search and filters open from a magnifier in the title bar, so the map runs edge to edge
+    const sbar = h('div', { class: 'sbar2' }, h('div', { class: 'searchbox' }, icon('search', 18), search), filterBtn);
+    let searchOpen = !!String(st.q || '').trim();
+    const searchBtn = h('button', { class: 'iconbtn srchbtn', type: 'button', 'aria-label': 'Search and filter', 'aria-expanded': String(searchOpen),
+      onclick: () => {
+        searchOpen = !searchOpen;
+        if (!searchOpen && search.value) { search.value = ''; st.q = ''; shown = 100; }
+        refresh();
+        if (searchOpen) search.focus();
+      } }, icon('search', 22));
+    // the map fills from under the switch to the tabs
+    const fitMap = () => {
+      const g = listBox.querySelector('.gmap');
+      if (!g || !g.isConnected) return;
+      const tb = document.querySelector('.tabbar');
+      const hgt = innerHeight - g.getBoundingClientRect().top - (tb && !tb.hidden ? tb.offsetHeight : 0);
+      g.style.height = Math.max(300, Math.round(hgt)) + 'px';
+      const mp = g.gmapMap && g.gmapMap(); if (mp) mp.resize();
+    };
+    const mapMode = (on) => {
+      document.body.classList.toggle('rvmap-on', on);
+      if (on) requestAnimationFrame(fitMap);
+    };
+    root.addEventListener('resize', fitMap);
 
     const activeCount = () => (st.stage ? 1 : 0) + (st.neighborhood ? 1 : 0) + (st.bestDay ? 1 : 0);
     const dayLabel = (v) => (DAY_OPTS().find((x) => x.value === v) || {}).label || v;
@@ -832,8 +856,10 @@
       // Map: everyone's plant where they live
       if (showMap) {
         if (!mapView) { mapView = RV.gmap.view(all); listBox.replaceChildren(mapView.el); } else mapView.refresh();
+        mapMode(true);
         return;
       }
+      mapMode(false);
       dropMap();
       if (!live.length) {
         // v2.67: what the tab is, then Getting started's first two steps (areas first, so contacts land in the right one)
@@ -892,7 +918,12 @@
         st.bestDay ? ['bestDay', 'Best day: ' + dayLabel(st.bestDay)] : null,
       ].filter(Boolean).map(([k, label]) => h('button', { class: 'achip', type: 'button', 'aria-label': 'Remove ' + label, onclick: () => { st[k] = ''; saveListState(st); shown = 100; refresh(); } }, label, icon('x', 14)))));
       chipsBox.hidden = !chipsBox.firstChild;
+      sbar.hidden = !searchOpen;
+      searchBtn.setAttribute('aria-expanded', String(searchOpen));
+      searchBtn.classList.toggle('dot', !searchOpen && n > 0);
+      filtersEl.hidden = sbar.hidden && chipsBox.hidden;
       if (!searching && !n) { paintAreas(all); return; }
+      mapMode(false);
       dropMap();
       const filter = searching ? { stages: new Set(S.settings.stages.filter((x) => !x.closed).map((x) => x.id)), q: st.q } : Object.assign(listFilterFor(st), { q: '' });
       const rows = L.filterItems(all, filter, S.settings).sort(L.SORTS[st.sort] || L.SORTS.oldest);
@@ -934,13 +965,11 @@
       }
     }
 
-    const el = h('div', null,
-      h('div', { class: 'sticky-filters' },
-        h('div', { class: 'sbar2' }, h('div', { class: 'searchbox' }, icon('search', 18), search), filterBtn),
-        chipsBox),
-      metaEl, listBox);
+    var filtersEl = h('div', { class: 'sticky-filters' }, sbar, chipsBox);
+    const el = h('div', { class: 'rvsview' }, filtersEl, metaEl, listBox);
     refresh();
-    return { title: 'Interested', el, fab: true, update: refresh, destroy: dropMap };
+    return { title: 'Interested', el, fab: true, update: refresh, actions: [searchBtn],
+      destroy: () => { dropMap(); document.body.classList.remove('rvmap-on'); root.removeEventListener('resize', fitMap); } };
   }
 
   // ---------- RV detail ----------

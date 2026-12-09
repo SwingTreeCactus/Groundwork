@@ -2915,3 +2915,16 @@ body.aedit-on .apage.amap { bottom: 0 !important; }
 .apage .ae-loupe { z-index: 9; }
 .ae-h, .ae-mid { position: relative; }
 .ae-h::after, .ae-mid::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; }
+
+/* v2.71.1 (board O): the Interested map edge to edge, a full-width switch, search behind a magnifier */
+.sticky-filters[hidden], .sbar2[hidden] { display: none; }
+.lmeta .vswitch { max-width: none; flex: 1; margin: 2px 0 10px; }
+.lmeta .vswitch button { min-height: 40px; font-size: .92rem; }
+body.rvmap-on { overflow: hidden; }
+body.rvmap-on .view { padding-bottom: 0; }
+body.rvmap-on .rvsview .gmap { margin: 0 calc(50% - 50vw); border-radius: 0; min-height: 300px; }
+@media (min-width: 672px) { body.rvmap-on .rvsview .gmap { margin: 0; border-radius: 24px; } }
+.srchbtn { position: relative; }
+.srchbtn[aria-expanded="true"] { background: var(--surface2); border-radius: 50%; }
+.srchbtn.dot::after { content: ''; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--bg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ae-msg.good { color: #9CC49A; } }

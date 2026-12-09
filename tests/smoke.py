@@ -4,6 +4,10 @@ Screenshots go to the folder given as the first argument (default /tmp/out/shots
 import http.server, socketserver, threading, os, sys, json, functools, time, re
 from playwright.sync_api import sync_playwright
 
+def osearch(pg):
+    # v2.71.1: the Interested search opens from the magnifier in the title bar
+    if pg.locator('.srchbtn[aria-expanded="false"]').count(): pg.click('.srchbtn')
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else '/tmp/out/shots'
 os.makedirs(SHOTS, exist_ok=True)
@@ -172,14 +176,14 @@ with sync_playwright() as p:
     shot('04-today')
 
     print('list: search')
-    page.click('.tab >> text=Interested'); page.wait_for_selector('input[type=search]')
+    page.click('.tab >> text=Interested'); page.wait_for_selector('.srchbtn')
     check(ev('RV.store.items().filter(i=>i.att.state!=="closed").length') == 6, '6 active RVs, archived hidden')
-    page.fill('input[type=search]', 'oak'); time.sleep(0.4)
+    osearch(page); page.fill('input[type=search]', 'oak'); time.sleep(0.4)
     names = page.locator('.row .name').all_inner_texts()
     check(sorted(names) == ['Ana Ruiz', 'Ben Carter', 'Maria Lopez'], 'search matches address and area text: %s' % names)
-    page.fill('input[type=search]', 'prophecy'); time.sleep(0.4)
+    osearch(page); page.fill('input[type=search]', 'prophecy'); time.sleep(0.4)
     check(page.locator('.row .name').all_inner_texts() == ['Maria Lopez'], 'search matches visit notes')
-    page.fill('input[type=search]', 'eli'); time.sleep(0.4)
+    osearch(page); page.fill('input[type=search]', 'eli'); time.sleep(0.4)
     shot('05-list-search')
 
     print('NH button on a list row, with undo')
@@ -340,10 +344,10 @@ with sync_playwright() as p:
     shot('14-today-stage')
     print('RVs: search ignores remembered filters')
     ev("localStorage.setItem('rvapp.list', JSON.stringify({sort: 'oldest', stage: 'initial', neighborhood: '', bestDay: 'today'}))")
-    page.goto(URL + '#/rvs'); page.reload(); page.wait_for_selector('input[type=search]')
-    page.fill('input[type=search]', 'Chen'); time.sleep(0.4)
+    page.goto(URL + '#/rvs'); page.reload(); page.wait_for_selector('.srchbtn')
+    osearch(page); page.fill('input[type=search]', 'Chen'); time.sleep(0.4)
     check(page.locator('.row .name').all_inner_texts() == ['Chen Family'], 'search finds people outside the active filters')
-    page.fill('input[type=search]', ''); time.sleep(0.3)
+    osearch(page); page.fill('input[type=search]', ''); time.sleep(0.3)
     ev("localStorage.removeItem('rvapp.list')")
     page.goto(URL + '#/home'); page.wait_for_selector('.home')
     ev('() => { const d = new Date(); const ds = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); RV.store.updateRv(RV.store.S.rvs.find(r => r.name === "Chen Family").id, {nextVisit: ds}); }')
@@ -464,11 +468,11 @@ with sync_playwright() as p:
     check(not page.locator('.sheet input[placeholder="Publication"]').is_visible(), 'publication is not asked again once set')
     page.keyboard.press('Escape'); time.sleep(0.2)
     page.fill('.view input[type=search]', '') if page.locator('.view input[type=search]').count() else None
-    page.goto(URL + '#/rvs'); page.wait_for_selector('input[type=search]')
-    page.fill('input[type=search]', 'Study Person'); time.sleep(0.4)
+    page.goto(URL + '#/rvs'); page.wait_for_selector('.srchbtn')
+    osearch(page); page.fill('input[type=search]', 'Study Person'); time.sleep(0.4)
     rt = page.locator('.row:has-text("Study Person")').inner_text()
     check('Next: Lesson 6' in rt and page.locator('.row:has-text("Study Person") .pl.s5').count() == 1, 'list row shows the tree and the next lesson')
-    page.fill('input[type=search]', ''); time.sleep(0.3)
+    osearch(page); page.fill('input[type=search]', ''); time.sleep(0.3)
     page.goto(URL + '#/rv/' + sid); page.wait_for_selector('.nextcard')
     ev("() => RV.store.setStage('%s', 'return')" % sid)
     page.wait_for_selector('.rvdock .btn.primary')
@@ -696,9 +700,9 @@ with sync_playwright() as p:
     page.goto(URL + '#/settings/display'); page.wait_for_selector('.seg')
     clay = ev('getComputedStyle(document.documentElement).getPropertyValue("--red").trim()')
     check(page.locator('text=Accent color').count() == 0 and clay.lower() == '#b4583a', 'v2.35: one clay accent, no colour choice (%s)' % clay)
-    page.goto(URL + '#/rvs'); page.fill('input[type=search]', 'Eli'); page.wait_for_selector('.row.gd')
+    page.goto(URL + '#/rvs'); osearch(page); page.fill('input[type=search]', 'Eli'); page.wait_for_selector('.row.gd')
     check(page.locator('.row .gword').count() == 0 and 'Thirsty' not in page.locator('.list').inner_text() and 'Wilting' not in page.locator('.list').inner_text(), 'v2.23: rows show care only in the plant, no Thirsty or Wilting words')
-    page.fill('input[type=search]', '')
+    osearch(page); page.fill('input[type=search]', '')
     legacy = ev("""async () => { const r = RV.store.blankRv({ name: 'Legacy Days', dayPrimary: { day: 2, part: 'evening' }, daySecondary: { day: 6, part: 'morning' } }); delete r.bestDays;
       await RV.db.put('rvs', r); return r.id; }""")
     page.reload(); page.wait_for_selector('.tabbar .tab')
@@ -975,15 +979,15 @@ with sync_playwright() as p:
     check(ev('RV.store.rvById("%s").snoozedUntil' % gid) is not None and 'Today' in page.locator('.nextcard .nxd').inner_text() and page.locator('.toast:has-text("Added to today")').count() >= 1, 'the sheet starts on today; Save sets it, says Added to today, and Next time shows it')
     ev('''(id) => RV.store.updateRv(id, { snoozedUntil: null })''', ben)
     # rows, Today, Insights
-    page.goto(URL + '#/rvs'); page.fill('input[type=search]', 'Gardenia'); time.sleep(0.4)
+    page.goto(URL + '#/rvs'); osearch(page); page.fill('input[type=search]', 'Gardenia'); time.sleep(0.4)
     row = page.locator('.row.gd:has-text("Gardenia Seed")')
     check(row.count() == 1 and row.locator('.pl.s2').count() == 1 and row.locator('.mbar i').count() == 2, 'row: sprout plant and a two-step bar')
     check(row.locator('.gcal').count() == 0, 'a follow-up inside the gap needs no hold mark')
     ev('''(id) => RV.store.snooze(id, RV.util.toDateStr(RV.util.addDays(new Date(), 40)))''', gid)
-    page.fill('input[type=search]', 'Gardeni'); time.sleep(0.4)
+    osearch(page); page.fill('input[type=search]', 'Gardeni'); time.sleep(0.4)
     check(row.locator('.mbar').count() == 1 and row.locator('.gcal').count() == 0, 'v2.51: no hold mark (steps are kept through any gap)')
     shot('32-garden-rows')
-    page.fill('input[type=search]', ''); time.sleep(0.2)
+    osearch(page); page.fill('input[type=search]', ''); time.sleep(0.2)
     page.goto(URL + '#/home'); page.wait_for_selector('.home'); shot('33-garden-today')
     page.goto(URL + '#/insights'); page.wait_for_selector('.gscene'); shot('34-garden-insights')
     page.click('.gsign:has-text("Plotville")'); page.wait_for_selector('.plotbed')
