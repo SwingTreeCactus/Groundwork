@@ -137,7 +137,9 @@
     const chip = h('button', { class: 'gmap-chip', type: 'button', 'aria-pressed': 'false', onclick: () => { todayOnly = !todayOnly; paintChip(); paintMarkers(); } });
     const locate = h('button', { class: 'gmap-loc', type: 'button', 'aria-label': 'Show where I am', onclick: () => findMe() }, icon('navigation', 18));
     // v2.66: Edit areas opens the Areas page (rename, merge, draw); the shapes themselves always show on the map
+    // v2.71: a dark labelled chip in the top row, beside All · N (it was a small pill by the other controls)
     const editAreas = RV.areasPage && !opts.areas ? h('a', { class: 'gmap-areas', href: '#/areas' }, icon('shape', 18), 'Edit ' + UI.lbl('neighborhood').toLowerCase() + 's') : null;
+    const topRow = opts.areas ? null : h('div', { class: 'gmap-top' }, chip, editAreas);
     function paintChip() {
       const today = todayIds();
       const n = live().filter((x) => today.has(x.it.rv.id) && RV.geo.pointOf(x.it.rv)).length;
@@ -329,7 +331,7 @@
       }, fail, { enableHighAccuracy: !o.quiet, timeout: o.quiet ? 10000 : 15000, maximumAge: o.quiet ? 60000 : 0 });
     }
     const mapEl = h('div', { class: 'gmap-canvas' });
-    box.append(...[mapEl, opts.areas ? null : chip, editAreas, locate, msg, card].filter(Boolean));
+    box.append(...[mapEl, topRow, locate, msg, card].filter(Boolean));
     paintChip();
     (async () => {
       if (navigator.onLine === false) { msg.textContent = 'The map needs a connection.'; msg.hidden = false; return; }
@@ -347,6 +349,7 @@
         map = new lib.Map({ container: mapEl, style, center: at.center, zoom: at.zoom, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false });
         map.touchZoomRotate.disableRotation();
         map.on('click', (e) => {
+          if (editingOn) return; // v2.71: the shape editor has the map
           if (!card.hidden) { unpick(); return; }
           const f = map.getLayer('g-areas-fill') ? map.queryRenderedFeatures(e.point, { layers: ['g-areas-fill'] })[0] : null;
           if (f) pickArea(f.properties.name);
@@ -370,14 +373,26 @@
           if (settled) findMe({ quiet: true, move: false }); // just refresh the dot
           else findMe({ quiet: true, done: (ok) => { if (!ok && !settled) paintMarkers(true); settled = true; } });
           placeMissing(() => paintMarkers(!settled && markers.size === 0), () => open);
+          ready = true;
+          if (opts.onReady) opts.onReady();
         });
       } catch (e) {
         msg.textContent = 'The map could not load. Check your connection and try again.'; msg.hidden = false;
       }
     })();
+    // v2.71: the Areas page edits and draws shapes on this map (js/areaedit.js); while it does, the faint areas,
+    // their labels, the plants and any card step aside (the editor draws its own)
+    let editingOn = false, ready = false;
+    function editing(on) {
+      editingOn = !!on;
+      if (on) unpick();
+      box.classList.toggle('editing', editingOn);
+      if (map && map.getLayer('g-areas-fill')) for (const id of ['g-areas-fill', 'g-areas-line']) map.setLayoutProperty(id, 'visibility', on ? 'none' : 'visible');
+      if (!on) paintAreas();
+    }
     box.gmapMap = () => map; // for tests
     box.gmapArea = (n) => pickArea(n); // for tests
-    return { el: box, refresh() { paintMarkers(false); paintAreas(); }, pickArea, unpick, destroy() { open = false; if (map) { map.remove(); map = null; } } };
+    return { el: box, refresh() { paintMarkers(false); paintAreas(); }, pickArea, unpick, editing, map: () => map, ready: () => ready && !!map, destroy() { open = false; if (map) { map.remove(); map = null; } } };
   }
 
   // v2.70: open the Areas page's map on one area, its card up (false when that can't be shown: no shape)

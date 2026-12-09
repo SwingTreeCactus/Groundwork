@@ -717,13 +717,13 @@ with sync_playwright() as p:
     check(ev('RV.store.S.rvs.find(r => r.name === "Area Tester").neighborhood') == 'Oak Park', 'saved with the existing area')
     ev('() => RV.store.updateRv(RV.store.S.rvs.find(r => r.name === "Area Tester").id, {neighborhood: "oakpark"})')
     page.goto(URL + '#/areas'); page.wait_for_selector('.arow')  # v2.66: areas are managed on the Areas page
-    page.click('.arow:has(.amain b:text-is("oakpark")) .amore'); page.click('.sheet .aopt:has-text("Rename")')
+    page.click('.arow:has(.an:text-is("oakpark")) .amain'); page.click('.sheet .aopt:has-text("Rename")')
     page.wait_for_selector('.overlay[aria-label="Rename oakpark"] input')
     page.fill('.overlay[aria-label="Rename oakpark"] input', 'OAK PARK'); page.click('.overlay[aria-label="Rename oakpark"] button[type=submit]')
     page.wait_for_selector('.overlay[aria-label="Oak Park is already an area"] button:has-text("Merge")'); page.click('.overlay[aria-label="Oak Park is already an area"] button:has-text("Merge")')
     page.wait_for_selector('.toast:has-text("Merged into Oak Park")')
     check(ev('RV.store.S.rvs.find(r => r.name === "Area Tester").neighborhood') == 'Oak Park', 'rename to an existing name merges the records')
-    check(page.locator('.arow:has(.amain b:text-is("oakpark"))').count() == 0, 'merged name is gone from the list')
+    check(page.locator('.arow:has(.an:text-is("oakpark"))').count() == 0, 'merged name is gone from the list')
     ev('() => RV.store.deleteRv(RV.store.S.rvs.find(r => r.name === "Area Tester").id)')
 
     print('v2.9: one New RV form, three note fields, House to house')
@@ -1090,8 +1090,8 @@ with sync_playwright() as p:
         v = ev("(() => { const m = document.querySelector('.gmap').gmapMap(), c = m.getCenter(); return [c.lng, c.lat, m.getZoom()]; })()")
         check(page.locator('.gmap .gyou').count() == 1 and abs(v[0] + 121.25) < 0.002 and abs(v[1] - 37.99) < 0.002 and v[2] >= 15, 'a fresh map opens zoomed in on you (%s)' % v)
     ctx.clear_permissions()
-    page.click('.vswitch button:has-text("Areas")'); page.wait_for_selector('.acard')
-    check(page.locator('.gmap').count() == 0, 'Areas instead of the map')
+    page.click('.vswitch button:has-text("Areas")'); page.wait_for_selector('.apage .apanel')
+    check(page.evaluate('location.hash') == '#/areas', 'v2.71: Areas on the switch opens the Areas page')
     page.unroute('https://tiles.openfreemap.org/**'); page.unroute('https://nominatim.openstreetmap.org/search**')
     # v2.65.3: no weekly recap
     ev('''() => RV.store.saveSettings(s => { s.gardenSince = new Date(Date.now() - 30*864e5).toISOString(); s.roundSeen = new Date().toISOString(); })''')

@@ -1,10 +1,11 @@
-/* RV app: the area editor (v2.50; v2.66 opens on one area). Full screen, opened from the Areas page, an area's
-   card on the Interested map, or Draw on the map. Given an area it opens on it: its shape to change, or, with no
-   shape yet, zoomed to its contacts (shown stronger) to draw around them, its name already set. Given none, a new
-   shape is drawn and named at the end. Tap the map to drop a corner; press and hold for a magnifier that shows
-   exactly where the corner lands, and let go to drop it (dragging a corner shows it too). Corners snap onto
-   neighbouring shapes, and whatever still crosses a neighbour is trimmed off on close and on save, so shapes
-   never overlap. Pure geometry lives in js/areas.js; the map plumbing comes from js/gmap.js. */
+/* RV app: the area editor (v2.50; v2.66 opens on one area; v2.71 works on the Areas page's own map). Given an area
+   it opens on it: its shape to change in place (drag a corner, tap a dot on a side to add one, tap a corner to remove
+   it), or, with no shape yet, zoomed to its contacts (shown stronger) to draw around them, its name already set.
+   Given none, a new shape is drawn and named at the end, on the bar. Tap the map to drop a corner; press and hold
+   for a magnifier that shows exactly where the corner lands, and let go to drop it (dragging a corner shows it too).
+   Corners snap onto neighbouring shapes, and whatever still crosses a neighbour is trimmed off on close and on save,
+   so shapes never overlap. A glass bar at the foot holds the words and Cancel / Done; a chip at the top Redraw or
+   Undo corner. Pure geometry lives in js/areas.js; the map comes from the Areas page (js/gmap.js view). */
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
@@ -12,25 +13,31 @@
   let current = null; // the open editor, so a second open is ignored
   const HOLD_MS = 380, LOUPE = 120, LOUPE_ZOOM = 2;
 
+  // at: { map (a loaded MapLibre map), host (the element over the map), area, onClose(result) } where result is
+  // { area, saved } (saved false on Cancel)
   function open(at) {
     if (current) return current;
     at = at || {};
+    if (!at.map || !at.host) return null;
     const { h } = RV.dom;
     const UI = RV.ui, ST = RV.store, A = RV.areas, GEO = RV.geo, GM = RV.gmap;
     const S = ST.S, lbl = UI.lbl, word = lbl('neighborhood').toLowerCase();
     if (typeof navigator !== 'undefined' && navigator.onLine === false) { UI.toast('Drawing ' + word + 's needs a connection.'); return null; }
 
-    const head = h('div', { class: 'ae-head' });
-    const mapEl = h('div', { class: 'ae-map' });
+    let map = at.map;
+    const mapEl = map.getContainer();
+    const tools = h('div', { class: 'ae-tools' });
     const loupe = h('canvas', { class: 'ae-loupe', hidden: true, 'aria-hidden': 'true', width: LOUPE * 2, height: LOUPE * 2 });
     const panel = h('div', { class: 'ae-panel' });
-    const box = h('div', { class: 'aedit', role: 'dialog', 'aria-label': at.area ? at.area : 'New ' + word }, head, h('div', { class: 'ae-mapwrap' }, mapEl, loupe), panel);
-    document.body.appendChild(box);
-    document.body.classList.add('aedit-open');
+    const box = h('section', { class: 'aedit', role: 'group', 'aria-label': at.area ? 'Editing ' + at.area : 'New ' + word }, panel);
+    at.host.append(tools, loupe, box);
+    document.body.classList.add('aedit-on');
 
-    let map = null, alive = true, labels = [], handles = [], mode = 'draw';
+    let alive = true, labels = [], handles = [], mode = 'draw', saved = null;
     let draft = null; // { pts, holes, closed, editing (shape id), area (name or ''), note, hist: [] }
-    let lastDragEnd = 0, noClickUntil = 0, after = null;
+    let lastDragEnd = 0, noClickUntil = 0, after = null, nameVal = '', nameErr = '';
+    const offs = []; // listeners to take off on close
+    const on = (el, ev, fn, o) => { el.addEventListener(ev, fn, o); offs.push(() => el.removeEventListener(ev, fn, o)); };
     const live = () => S.rvs.filter((r) => !r.deletedAt && !RV.logic.isClosed(S.settings, r));
     const shapes = () => A.list(S.settings);
     const others = () => shapes().filter((s) => !draft || s.id !== draft.editing);
@@ -45,14 +52,22 @@
       if (!alive) return;
       alive = false; current = null;
       clearMarkers();
-      if (map) { map.remove(); map = null; }
-      box.remove();
-      document.body.classList.remove('aedit-open');
-      root.removeEventListener('hashchange', close);
-      if (at.onClose) at.onClose();
+      for (const m of labels) m.remove();
+      for (const f of offs) f();
+      if (map) {
+        map.off('click', onMapClick);
+        for (const id of ['ae-draft-line', 'ae-draft-fill', 'ae-pins', 'ae-pins-halo', 'ae-areas-line', 'ae-areas-fill']) if (map.getLayer(id)) map.removeLayer(id);
+        for (const id of ['ae-draft', 'ae-areas', 'ae-pins']) if (map.getSource(id)) map.removeSource(id);
+        map.dragPan.enable();
+      }
+      map = null;
+      tools.remove(); loupe.remove(); box.remove();
+      document.body.classList.remove('aedit-on');
+      if (at.onClose) at.onClose({ area: saved || (draft && draft.area) || '', saved: !!saved });
       if (after) after();
     }
-    root.addEventListener('hashchange', close);
+    on(root, 'hashchange', close);
+    on(root, 'keydown', (e) => { if (e.key === 'Escape' && !e.target.closest('input')) cancel(); });
 
     // ---------- map ----------
     const fc = (features) => ({ type: 'FeatureCollection', features });
@@ -89,8 +104,7 @@
     function startView() {
       if (draft && draft.pts.length) return A.bounds(draft.pts);
       if (draft && draft.area) { const b = A.bounds(live().filter(mine).map((r) => GEO.pointOf(r)).filter(Boolean)); if (b) return b; }
-      if (!at.center) return A.bounds([].concat(...shapes().map((s) => s.pts)).concat(live().map((r) => GEO.pointOf(r)).filter(Boolean)));
-      return null;
+      return A.bounds([].concat(...shapes().map((s) => s.pts)).concat(live().map((r) => GEO.pointOf(r)).filter(Boolean)));
     }
 
     // snapping in screen pixels against the other shapes
@@ -106,14 +120,14 @@
     // ---------- the magnifier: what is under the finger, twice as big, with a cross where the corner lands ----------
     function showLoupe(x, y) {
       if (!map) return;
-      const src = map.getCanvas(), wrap = mapEl.getBoundingClientRect();
+      const src = map.getCanvas(), wrap = mapEl.getBoundingClientRect(), hb = at.host.getBoundingClientRect();
       const dpr = src.width / (src.clientWidth || 1), R = LOUPE / 2 / LOUPE_ZOOM;
       const c = loupe.getContext('2d'), W = loupe.width, k = W / LOUPE;
       loupe.hidden = false;
       // above the finger, or below it near the top edge; kept on screen sideways
       const top = y - LOUPE - 36 < 6 ? y + 36 : y - LOUPE - 36;
-      loupe.style.left = Math.max(6, Math.min(wrap.width - LOUPE - 6, x - LOUPE / 2)) + 'px';
-      loupe.style.top = top + 'px';
+      loupe.style.left = (wrap.left - hb.left + Math.max(6, Math.min(wrap.width - LOUPE - 6, x - LOUPE / 2))) + 'px';
+      loupe.style.top = (wrap.top - hb.top + top) + 'px';
       const s = snapLL(map.unproject([x, y]));
       const sp = map.project(s.ll);
       c.save(); c.clearRect(0, 0, W, W);
@@ -143,23 +157,23 @@
         noClickUntil = Date.now() + 500;
         if (drop && last && map) addCorner(snapLL(map.unproject(last)));
       };
-      mapEl.addEventListener('pointerdown', (e) => {
+      on(mapEl, 'pointerdown', (e) => {
         if (!e.isPrimary || mode !== 'draw' || !draft || draft.closed || e.target.closest('.ae-h, .ae-mid')) return;
         start = pos(e); last = start;
         clearTimeout(timer);
         timer = setTimeout(() => { timer = 0; if (!map || !alive) return; holding = true; map.dragPan.disable(); map.stop(); showLoupe(last[0], last[1]); if (navigator.vibrate) navigator.vibrate(8); }, HOLD_MS);
       });
-      mapEl.addEventListener('pointermove', (e) => {
+      on(mapEl, 'pointermove', (e) => {
         if (!e.isPrimary || !start) return;
         const p = pos(e);
         if (!holding) { if (timer && Math.hypot(p[0] - start[0], p[1] - start[1]) > 8) { clearTimeout(timer); timer = 0; } return; }
         e.preventDefault(); last = p; showLoupe(p[0], p[1]);
       });
       // touch: a finger holding still must not scroll or open the phone's own menu
-      mapEl.addEventListener('touchmove', (e) => { if (holding) e.preventDefault(); }, { passive: false });
-      mapEl.addEventListener('contextmenu', (e) => e.preventDefault());
-      mapEl.addEventListener('pointerup', (e) => { if (e.isPrimary) { end(true); start = null; } });
-      mapEl.addEventListener('pointercancel', () => { end(false); start = null; });
+      on(mapEl, 'touchmove', (e) => { if (holding) e.preventDefault(); }, { passive: false });
+      on(mapEl, 'contextmenu', (e) => e.preventDefault());
+      on(mapEl, 'pointerup', (e) => { if (e.isPrimary) { end(true); start = null; } });
+      on(mapEl, 'pointercancel', () => { end(false); start = null; });
     }
 
     // ---------- handles: corners (drag to move, tap to remove) and side dots (drag to add a corner) ----------
@@ -191,7 +205,12 @@
       draft.pts.forEach((p, i) => {
         const q = draft.pts[(i + 1) % draft.pts.length];
         const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-        const el = h('button', { class: 'ae-mid', type: 'button', 'aria-label': 'Drag to add a corner here' });
+        const el = h('button', { class: 'ae-mid', type: 'button', 'aria-label': 'Tap or drag to add a corner here' });
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (Date.now() - lastDragEnd < 400) return;
+          remember(); draft.pts.splice(i + 1, 0, mid); draft.snaps.splice(i + 1, 0, false); draft.note = 'Corner added: drag it into place.'; changed();
+        });
         const m = new lib.Marker({ element: el, draggable: true }).setLngLat(mid).addTo(map);
         let at2 = -1;
         m.on('dragstart', () => { remember(); at2 = i + 1; draft.pts.splice(at2, 0, mid); draft.snaps.splice(at2, 0, false); });
@@ -266,38 +285,19 @@
       if (t.trimmed.length) UI.toast('Trimmed where it crossed ' + join(t.trimmed));
       // contacts whose pin is inside can join it, once the editor has closed
       const m = A.moves(S.settings, live(), GEO.pointOf, [area]);
-      if (m.move.length && RV.areasPage) after = () => RV.areasPage.sort([area], at.onClose);
+      if (m.move.length && RV.areasPage) after = () => RV.areasPage.sort([area], at.onSorted);
+      saved = area;
       close();
       return true;
     }
-    function nameSheet() {
-      const free = ST.neighborhoods().filter((n) => !A.shapeOf(S.settings, n));
-      const NEW = '__new__';
-      let pick = free[0] || NEW;
-      const input = h('input', { type: 'text', placeholder: 'e.g. Cherry Hill', autocomplete: 'off', 'aria-label': 'New ' + word + ' name' });
-      const err = h('div', { class: 'ae-err', role: 'alert' });
-      const radio = (value, label, sub) => {
-        const r = h('input', { type: 'radio', name: 'ae-area', value, checked: value === pick, onchange: () => { pick = value; err.textContent = ''; } });
-        return h('label', { class: 'ae-pick' }, r, h('span', { class: 'n' }, label), sub ? h('span', { class: 'sub' }, sub) : null);
-      };
-      input.addEventListener('focus', () => { pick = NEW; const r = box.ownerDocument.querySelector('.ae-names input[value="' + NEW + '"]'); if (r) r.checked = true; });
-      UI.sheet('Name this ' + word, (closeS) => h('form', { class: 'ae-names', onsubmit: (e) => {
-        e.preventDefault();
-        let name = pick;
-        if (pick === NEW) {
-          name = input.value.trim().replace(/\s+/g, ' ');
-          if (!name) { err.textContent = 'Type a name.'; return; }
-          const same = ST.neighborhoods().find((n) => A.key(n) === A.key(name));
-          if (same && A.shapeOf(S.settings, same)) { err.textContent = same + ' already has a shape. Change it from Areas.'; return; }
-          if (same) name = same;
-        }
-        closeS(); save(name);
-      } },
-        free.length ? h('div', { class: 'muted small' }, 'An ' + word + ' you already have') : null,
-        free.map((n) => radio(n, n, people(countIn(n)) + ' · no shape')),
-        radio(NEW, 'A new ' + word),
-        h('div', { class: 'field' }, input), err,
-        h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: () => closeS() }, 'Back'), h('button', { class: 'btn primary', type: 'submit' }, 'Save'))));
+    // v2.71: a new shape is named on the bar (T on the canvas): a name of an area with no shape gives it this shape
+    const free = () => ST.neighborhoods().filter((n) => !A.shapeOf(S.settings, n));
+    function saveNamed() {
+      const name = String(nameVal || '').trim().replace(/\s+/g, ' ');
+      if (!name) { nameErr = 'Type a name.'; paintPanel(); return; }
+      const same = ST.neighborhoods().find((n) => A.key(n) === A.key(name));
+      if (same && A.shapeOf(S.settings, same)) { nameErr = same + ' already has a shape. Pick another name.'; paintPanel(); return; }
+      save(same || name);
     }
 
     // ---------- an existing shape ----------
@@ -312,80 +312,102 @@
       if (!(await UI.confirmDialog({ title: 'Remove the shape for ' + name + '?', message: 'The ' + word + ' and its contacts stay as they are.', confirmText: 'Remove shape', danger: true }))) return;
       ST.saveSettings((st) => { st.areaShapes = A.removed(st.areaShapes || [], name); });
       UI.toast('Removed the shape for ' + name);
-      close();
+      saved = null; draft.area = name; close();
     }
 
-    // ---------- header and panel ----------
+    // ---------- the bar and the chip at the top ----------
+    // Cancel: from a redraw back to the shape as it was; otherwise close without saving
+    function cancel() { if (mode === 'draw' && draft && draft.editing) editShape(draft.editing); else close(); }
+    const unchanged = () => { const s0 = draft.editing && shapes().find((x) => x.id === draft.editing); return !!s0 && JSON.stringify(s0.pts) === JSON.stringify(draft.pts); };
+    function done() {
+      if (!draft) return;
+      if (!draft.closed) { if (draft.pts.length >= 3) closeShape(); return; }
+      if (!draft.area) { saveNamed(); return; }
+      if (mode === 'shape' && unchanged()) { saved = draft.area; close(); return; }
+      save(draft.area);
+    }
     function paintHead() {
-      const cancel = h('button', { class: 'link-quiet', type: 'button', onclick: () => { if (mode === 'draw' && draft && draft.editing) editShape(draft.editing); else close(); } }, 'Cancel');
-      if (mode === 'shape') head.replaceChildren(cancel, h('h1', null, draft.area), h('button', { class: 'btn primary sm', type: 'button', onclick: () => save(draft.area) }, 'Save'));
-      else head.replaceChildren(cancel, h('h1', null, draft.editing ? 'Redraw ' + draft.area : draft.area || 'New ' + word), h('span', { class: 'ae-headpad' }));
+      const chip = (t, fn, ic, dis, cls) => h('button', { class: 'ae-chip' + (cls ? ' ' + cls : ''), type: 'button', disabled: !!dis, onclick: fn }, ic ? RV.dom.icon(ic, 16) : null, t);
+      if (mode === 'shape') tools.replaceChildren(chip('Redraw', () => startDraw({ editing: draft.editing, area: draft.area }), 'shape'));
+      else if (!draft.closed) tools.replaceChildren(chip('Undo corner', undo, 'undo', !draft.hist.length));
+      else tools.replaceChildren(chip('Undo', undo, 'undo', !draft.hist.length));
     }
     function paintPanel() {
-      const n = draft.pts.length, corners = n + (n === 1 ? ' corner' : ' corners');
+      if (!draft) return;
+      paintHead();
+      const n = draft.pts.length;
       const theirs = draft.area ? live().filter(mine).filter((r) => GEO.pointOf(r)).length : 0;
-      let msg, sub;
-      const shaping = 'Drag a corner to move it, or a small dot to add one. Tap a corner to remove it.';
-      if (mode === 'shape') { msg = draft.note || insideLine() || people(countIn(draft.area)); sub = shaping; }
-      else if (draft.closed) { msg = draft.note || insideLine() || 'Shape closed · ' + corners; sub = corners + '. ' + shaping; }
-      else {
-        msg = draft.note || (!n ? (theirs ? 'Tap around ' + draft.area + '’s ' + (theirs === 1 ? 'contact' : theirs + ' contacts') + ' to drop corners.' : 'Tap the map to drop the first corner.') : n < 3 ? 'Keep tapping to add corners.' : 'Tap the first corner to close the shape.');
-        sub = (n ? corners + '. ' : '') + 'Press and hold to place one exactly. Corners snap onto the ' + word + 's next to it.';
-      }
+      const title = draft.area || 'New ' + word;
+      let msg, good = false;
+      if (mode === 'shape') { const il = insideLine(); msg = draft.note || 'Drag a corner to move it. Tap a small dot to add one, a corner to remove it.'; good = !draft.note && !!il; if (good) msg = il; }
+      else if (draft.closed) { const il = insideLine(); msg = draft.note || il || 'Shape closed.'; good = !draft.note && !!il; }
+      else msg = draft.note || (!n ? (theirs ? 'Tap around ' + draft.area + '’s ' + (theirs === 1 ? 'contact' : theirs + ' contacts') + ' to drop corners.' : 'Tap the map to drop corners.') : n < 3 ? 'Keep tapping to add corners.' : 'Tap Done, or the first corner, to close it.');
+      const hint = mode === 'shape' ? (good ? 'Drag a corner to move it. Tap a small dot to add one, a corner to remove it.' : '')
+        : !draft.closed ? 'Press and hold to place a corner exactly. Corners snap onto the ' + word + 's next to it.' : '';
       const btn = (t, fn, cls, dis) => h('button', { class: 'btn' + (cls ? ' ' + cls : ''), type: 'button', disabled: !!dis, onclick: fn }, t);
-      let row;
-      if (mode === 'shape') row = [btn('Redraw', () => startDraw({ editing: draft.editing, area: draft.area })), btn('Remove shape', removeShape, 'warn')];
-      else if (draft.closed) row = [btn('Undo', undo, '', !draft.hist.length), btn('Start over', () => startDraw({ editing: draft.editing, area: draft.area })), btn(draft.area ? 'Save' : 'Name it', () => (draft.area ? save(draft.area) : nameSheet()), 'primary')];
-      else row = [btn('Undo', undo, '', !draft.hist.length), btn('Start over', () => startDraw({ editing: draft.editing, area: draft.area }), '', !n)];
-      panel.replaceChildren(h('p', { class: 'ae-msg', 'aria-live': 'polite' }, msg), h('p', { class: 'muted small' }, sub), h('div', { class: 'ae-btns' }, row));
+      const naming = draft.closed && !draft.area;
+      // typing the name: don't rebuild the field under the finger (a pin placed meanwhile repaints the bar)
+      const typing = panel.querySelector('.ae-name');
+      if (naming && typing && typing === document.activeElement) { const e = panel.querySelector('.ae-err'); if (e) e.textContent = nameErr; return; }
+      const parts = [];
+      if (naming) {
+        const input = h('input', { type: 'text', class: 'ae-name', value: nameVal, placeholder: 'e.g. Cherry Hill', autocomplete: 'off', 'aria-label': 'Name this ' + word,
+          oninput: (e) => { nameVal = e.target.value; if (nameErr) { nameErr = ''; err.textContent = ''; } } });
+        const err = h('div', { class: 'ae-err', role: 'alert' }, nameErr);
+        const fr = free();
+        parts.push(h('form', { class: 'ae-nameform', onsubmit: (e) => { e.preventDefault(); saveNamed(); } },
+          h('label', { class: 'ae-namelbl' }, h('span', null, 'Name this ' + word), input),
+          fr.length ? h('div', { class: 'ae-free', 'aria-label': word + 's with no shape yet' }, fr.slice(0, 6).map((x) => h('button', { class: 'ae-freebtn', type: 'button', onclick: () => { nameVal = x; nameErr = ''; paintPanel(); } }, x))) : null,
+          err,
+          h('p', { class: 'ae-msg' + (good ? ' good' : ''), 'aria-live': 'polite' }, msg),
+          h('div', { class: 'ae-btns' }, btn('Keep drawing', undo), h('button', { class: 'btn primary', type: 'submit' }, 'Save'))));
+      } else {
+        parts.push(h('div', { class: 'ae-top' }, h('b', { class: 'ae-title' }, title),
+          mode === 'shape' ? h('button', { class: 'link-quiet ae-rmshape', type: 'button', onclick: removeShape }, 'Remove shape') : null));
+        parts.push(h('p', { class: 'ae-msg' + (good ? ' good' : ''), 'aria-live': 'polite' }, msg));
+        if (hint) parts.push(h('p', { class: 'ae-hint' }, hint));
+        parts.push(h('div', { class: 'ae-btns' }, btn(draft.closed && mode !== 'shape' ? 'Keep drawing' : 'Cancel', draft.closed && mode !== 'shape' ? undo : cancel),
+          btn(draft.closed && mode !== 'shape' ? 'Save' : 'Done', done, 'primary', !draft.closed && n < 3)));
+      }
+      panel.replaceChildren(...parts);
     }
-    function paintAll() { paintHead(); paintPanel(); paintMap(); renderHandles(); }
+    function paintAll() { paintPanel(); paintMap(); renderHandles(); }
 
     // the area given: its shape, else a fresh drawing with its name set; none: a new shape, named at the end
     const given = at.area ? A.shapeOf(S.settings, at.area) : null;
     if (given) { draft = { pts: given.pts.map((p) => p.slice()), snaps: given.pts.map(() => false), holes: given.holes || [], closed: true, editing: given.id, area: given.area, note: '', hist: [] }; mode = 'shape'; }
     else draft = { pts: [], snaps: [], closed: false, editing: null, area: at.area || '', note: '', hist: [] };
-    paintHead(); paintPanel();
     holdToPlace();
-    (async () => {
-      try {
-        const lib = await GM.loadLib();
-        const style = GM.restyle(await GM.baseStyle(), GM.isDark());
-        if (!alive) return;
-        const b = startView();
-        map = new lib.Map({ container: mapEl, style, center: at.center || (b ? [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2] : [-121.29, 37.96]), zoom: at.zoom || 14,
-          attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false, canvasContextAttributes: { preserveDrawingBuffer: true } });
-        map.touchZoomRotate.disableRotation();
-        if (b && (b[1][0] - b[0][0] > 1e-5 || b[1][1] - b[0][1] > 1e-5)) map.fitBounds(b, { padding: { top: 80, bottom: 80, left: 60, right: 60 }, maxZoom: 16, duration: 0 });
-        else if (b) map.jumpTo({ center: b[0], zoom: 16.5 });
-        // v2.67: nothing drawn or placed yet and no view handed over: start where you are
-        if (!b && !at.center && navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => { if (map) map.jumpTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15 }); }, () => {}, { timeout: 8000, maximumAge: 600000 });
-        map.on('load', () => {
-          if (!map) return;
-          map.addSource('ae-pins', { type: 'geojson', data: pinsData() });
-          map.addSource('ae-areas', { type: 'geojson', data: areasData() });
-          map.addSource('ae-draft', { type: 'geojson', data: fc([]) });
-          map.addLayer({ id: 'ae-areas-fill', type: 'fill', source: 'ae-areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.2 } });
-          map.addLayer({ id: 'ae-areas-line', type: 'line', source: 'ae-areas', paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 } });
-          // the area's own contacts stand out, so it's clear what to draw around
-          map.addLayer({ id: 'ae-pins-halo', type: 'circle', source: 'ae-pins', filter: ['==', ['get', 'mine'], 1], paint: { 'circle-radius': 16, 'circle-color': '#B4583A', 'circle-opacity': 0.18 } });
-          map.addLayer({ id: 'ae-pins', type: 'circle', source: 'ae-pins', paint: { 'circle-radius': ['case', ['==', ['get', 'mine'], 1], 7, 5], 'circle-color': ['case', ['==', ['get', 'mine'], 1], '#B4583A', '#9C968B'], 'circle-stroke-color': '#FFFDF9', 'circle-stroke-width': ['case', ['==', ['get', 'mine'], 1], 2.5, 1.5] } });
-          map.addLayer({ id: 'ae-draft-fill', type: 'fill', source: 'ae-draft', filter: ['==', ['get', 'k'], 'poly'], paint: { 'fill-color': '#B08A2E', 'fill-opacity': 0.24 } });
-          map.addLayer({ id: 'ae-draft-line', type: 'line', source: 'ae-draft', paint: { 'line-color': '#8C6A1C', 'line-width': 3 } });
-          paintAll();
-          // contacts with only an address get their map point now
-          if (GM.placeMissing) GM.placeMissing(() => { if (map && map.getSource('ae-pins')) map.getSource('ae-pins').setData(pinsData()); paintPanel(); }, () => alive);
-        });
-        map.on('click', (e) => {
-          if (Date.now() < noClickUntil) return;
-          if (mode === 'draw' && draft && !draft.closed) addCorner(snapLL(e.lngLat));
-        });
-      } catch (e) {
-        panel.replaceChildren(h('p', { class: 'muted' }, 'The map could not load. Check your connection and try again.'), h('button', { class: 'btn', type: 'button', onclick: close }, 'Close'));
-      }
-    })();
+    const onMapClick = (e) => {
+      if (Date.now() < noClickUntil) return;
+      if (mode === 'draw' && draft && !draft.closed) addCorner(snapLL(e.lngLat));
+    };
+    map.on('click', onMapClick);
+    map.addSource('ae-pins', { type: 'geojson', data: pinsData() });
+    map.addSource('ae-areas', { type: 'geojson', data: areasData() });
+    map.addSource('ae-draft', { type: 'geojson', data: fc([]) });
+    map.addLayer({ id: 'ae-areas-fill', type: 'fill', source: 'ae-areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.12 } });
+    map.addLayer({ id: 'ae-areas-line', type: 'line', source: 'ae-areas', paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.6 } });
+    // the area's own contacts stand out, so it's clear what to draw around
+    map.addLayer({ id: 'ae-pins-halo', type: 'circle', source: 'ae-pins', filter: ['==', ['get', 'mine'], 1], paint: { 'circle-radius': 16, 'circle-color': '#B4583A', 'circle-opacity': 0.18 } });
+    map.addLayer({ id: 'ae-pins', type: 'circle', source: 'ae-pins', paint: { 'circle-radius': ['case', ['==', ['get', 'mine'], 1], 7, 5], 'circle-color': ['case', ['==', ['get', 'mine'], 1], '#B4583A', '#9C968B'], 'circle-stroke-color': '#FFFDF9', 'circle-stroke-width': ['case', ['==', ['get', 'mine'], 1], 2.5, 1.5] } });
+    map.addLayer({ id: 'ae-draft-fill', type: 'fill', source: 'ae-draft', filter: ['==', ['get', 'k'], 'poly'], paint: { 'fill-color': '#B4583A', 'fill-opacity': 0.2 } });
+    map.addLayer({ id: 'ae-draft-line', type: 'line', source: 'ae-draft', paint: { 'line-color': '#9A4A30', 'line-width': 3 } });
+    paintAll();
+    // where to look: the shape, else the area's contacts, else everything; nothing at all: where you are
+    requestAnimationFrame(() => {
+      if (!map) return;
+      map.resize();
+      const b = startView();
+      const pad = { top: 80, bottom: (box.offsetHeight || 200) + 40, left: 40, right: 40 };
+      if (b && (b[1][0] - b[0][0] > 1e-5 || b[1][1] - b[0][1] > 1e-5)) map.fitBounds(b, { padding: pad, maxZoom: 16.5, duration: 500 });
+      else if (b) map.easeTo({ center: b[0], zoom: 16.5, padding: pad, duration: 500 });
+      else if (navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => { if (map) map.jumpTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 15 }); }, () => {}, { timeout: 8000, maximumAge: 600000 });
+    });
+    // contacts with only an address get their map point now
+    if (GM.placeMissing) GM.placeMissing(() => { if (map && map.getSource('ae-pins')) map.getSource('ae-pins').setData(pinsData()); paintPanel(); }, () => alive);
 
-    current = { close, el: box, map: () => map, _draft: () => draft, _mode: () => mode, _loupe: (x, y) => showLoupe(x, y), _hide: hideLoupe };
+    current = { close, cancel, el: box, map: () => map, _draft: () => draft, _mode: () => mode, _loupe: (x, y) => showLoupe(x, y), _hide: hideLoupe };
     box.aeditApi = current; // for tests
     return current;
   }

@@ -113,7 +113,7 @@ with sync_playwright() as p:
 
     # rows draw each person's kind; dark mode too
     pg.goto(base + '#/rvs'); pg.wait_for_timeout(400)
-    pg.evaluate("localStorage.setItem('rvapp.rvsView', 'folders')"); pg.reload(); pg.wait_for_timeout(500)
+    pg.evaluate("localStorage.setItem('rvapp.rvsView', 'list')"); pg.reload(); pg.wait_for_timeout(500)
     for el in pg.locator('.ahead').all()[:3]:
         try: el.click(); pg.wait_for_timeout(100)
         except Exception: pass

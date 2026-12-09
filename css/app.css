@@ -1992,17 +1992,6 @@ input[type=checkbox], input[type=radio], input[type=date], input[type=datetime-l
 /* ---------- v2.50 area shapes: Edit areas button and the full-screen editor ---------- */
 .gmap-areas { position: absolute; right: 62px; top: 12px; z-index: 5; height: 42px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--surface); color: var(--fg); font: inherit; font-size: .88rem; font-weight: 600; box-shadow: 0 2px 8px rgba(14, 14, 16, .12); cursor: pointer; }
 .gmap-areas svg { color: var(--btn, #3F6B48); }
-body.aedit-open { overflow: hidden; }
-.aedit { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: flex; flex-direction: column; }
-.ae-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px; background: var(--bg); border-bottom: 1px solid var(--line); }
-.ae-head h1 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-.ae-head h1:first-child { text-align: left; }
-.ae-head .link-quiet { color: var(--fg); font-weight: 600; font-size: .98rem; min-height: 40px; }
-.ae-head .btn.sm { min-height: 40px; padding: 0 18px; }
-.ae-mapwrap { flex: 1; position: relative; min-height: 0; }
-.ae-map { position: absolute !important; inset: 0; }
-.ae-map .maplibregl-ctrl-attrib { font-size: 10px; }
-.ae-panel { flex: none; background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: 0 -4px 18px rgba(31, 29, 26, .12); padding: 14px 16px calc(16px + var(--sab)); display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; }
 .ae-panel p { margin: 0; }
 .ae-msg { font-size: 1.05rem; font-weight: 600; line-height: 1.35; min-height: 1.4em; }
 .ae-btns { display: flex; gap: 10px; }
@@ -2016,11 +2005,6 @@ body.aedit-open { overflow: hidden; }
 .ae-h.snapped { background: #3F6B48; }
 .ae-h.first { width: 30px; height: 30px; box-shadow: 0 0 0 7px rgba(140, 106, 28, .28); }
 .ae-mid { width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box; border: 2.5px solid #8C6A1C; background: #FFFDF9; padding: 0; opacity: .95; cursor: grab; touch-action: none; }
-.ae-names, .ae-sort { display: flex; flex-direction: column; gap: 8px; }
-.ae-pick { display: flex; align-items: center; gap: 12px; min-height: 50px; border-bottom: 1px solid var(--line); font-weight: 600; }
-.ae-pick input { width: 22px; height: 22px; margin: 0; accent-color: #3F6B48; }
-.ae-pick .n { flex: 1; }
-.ae-pick .sub { font-weight: 400; font-size: .85rem; color: var(--muted); }
 .ae-err { color: #8A5A12; font-size: .88rem; min-height: 1.2em; }
 .ae-moves, .ae-left .group { background: var(--surface2); border-radius: 14px; padding: 2px 12px; }
 .ae-move { display: flex; align-items: center; gap: 12px; min-height: 58px; border-bottom: 1px solid var(--line); }
@@ -2715,8 +2699,6 @@ button.household .hhlbl, div.household .hhlbl { display: flex; align-items: cent
 .asort { min-height: 48px; background: var(--surface); }
 .aempty { text-align: center; margin: 4px 0; }
 .aopts { display: flex; flex-direction: column; gap: 10px; }
-.apreview { display: block; width: 100%; height: 130px; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: var(--surface2); cursor: pointer; }
-.apreview svg { display: block; width: 100%; height: 100%; }
 .aoptsub { margin: 0 2px; }
 .aoptlist { display: flex; flex-direction: column; gap: 6px; }
 .aopt > svg { flex: none; }
@@ -2746,9 +2728,7 @@ button.household .hhlbl, div.household .hhlbl { display: flex; align-items: cent
 .gmap-areas.inline { position: static; text-decoration: none; box-shadow: none; background: var(--surface); }
 a.gmap-areas { text-decoration: none; }
 /* the editor: no Tap/Crosshair switch; press and hold shows the magnifier */
-.ae-headpad { flex: none; width: 52px; }
 .ae-label { background: var(--surface); border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; box-shadow: 0 1px 4px rgba(31, 29, 26, .15); pointer-events: none; }
-.ae-map { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .ae-loupe { position: absolute; z-index: 4; width: 120px; height: 120px; border-radius: 50%; pointer-events: none; box-shadow: 0 6px 20px rgba(31, 29, 26, .28); background: #EFEAE0; }
 .ae-loupe[hidden] { display: none; }
 .ae-loupe.snapping { box-shadow: 0 0 0 3px #3F6B48, 0 6px 20px rgba(31, 29, 26, .28); }
@@ -2809,7 +2789,6 @@ body.sandbox::before { content: 'Sandbox'; position: fixed; top: env(safe-area-i
 /* v2.67 (sandbox): the garden's layers (bubbles at 40, birds at 30…) stay inside the garden, so the tab bar is always on top */
 .gscene { isolation: isolate; }
 /* v2.67 (sandbox): a shaped area's row opens the map on it; ⋯ holds rename, merge, remove */
-.arow .amore { flex: none; width: 44px; height: 44px; border: 0; background: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 /* v2.67 (sandbox): Android's Home Screen card */
 .a2droid .bknb .btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .a2droid .a2later { margin-top: 2px; }
@@ -2864,12 +2843,8 @@ body.amap-on .view { padding-bottom: 0; }
 .aofftext { margin: 8px 2px 0; }
 .apanel { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; max-width: 624px; margin: 0 auto; background: rgba(255, 253, 249, .92); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 24px; padding: 4px 8px 8px; box-shadow: 0 6px 24px rgba(31, 29, 26, .18); display: flex; flex-direction: column; max-height: 46%; }
 .apanel[hidden] { display: none; }
-.apanel.open { max-height: calc(100% - 16px); }
-.aphead { flex: none; border: 0; background: none; font: inherit; color: inherit; padding: 6px 8px 8px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; cursor: pointer; touch-action: none; }
-.apgrab { width: 40px; height: 5px; border-radius: 3px; background: #b8b0a0; align-self: center; }
-.aptitle { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.aptitle b { font-size: 1rem; }
-.aptitle span { font-size: .8rem; color: var(--muted); }
+.aphead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 2px 4px 2px 10px; }
+.aptitle { font-size: .9rem; font-weight: 600; color: var(--muted); }
 .apbody { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-bottom: 2px; }
 .apanel .alist { background: transparent; border-radius: 0; }
 .apanel .arow:last-child { border-bottom: 0; }
@@ -2879,3 +2854,64 @@ body.amap-on .view { padding-bottom: 0; }
 :root[data-theme="dark"] .apanel { background: rgba(30, 28, 24, .9); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .apanel { background: rgba(30, 28, 24, .9); } }
 .gcard.acard2 button.scall { border: 0; background: none; padding: 0 8px; font-family: inherit; cursor: pointer; }
+
+.ae-sort { display: flex; flex-direction: column; gap: 8px; }
+
+/* v2.71 (design-doc 99): the Areas list scrolls where it sits, one line an area; Edit areas in the map's top row;
+   shapes edited and drawn on the Areas page's own map, with a glass bar at the foot */
+.gmap-top { position: absolute; left: 12px; top: 12px; right: 64px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: none; }
+.gmap-top > * { pointer-events: auto; }
+.gmap-top .gmap-chip { position: static; height: 44px; padding: 0 16px; font-size: .9rem; }
+.gmap-top .gmap-areas { position: static; height: 44px; padding: 0 16px; font-size: .9rem; background: var(--fg); color: var(--bg); box-shadow: 0 2px 10px rgba(14, 14, 16, .2); }
+.gmap-top .gmap-areas svg { color: currentColor; }
+.gmap-loc { width: 44px; height: 44px; }
+.apanel { height: auto; max-height: min(304px, 46%); padding: 4px 4px 6px; border-radius: 22px; }
+.apbody { flex: 1; display: block; gap: 0; overscroll-behavior: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); padding-bottom: 18px; }
+.apbody::-webkit-scrollbar { display: none; }
+.apanel .arow { gap: 8px; padding-right: 6px; }
+.apanel .amain { min-height: 44px; padding: 0 4px 0 10px; gap: 12px; text-decoration: none; }
+.apanel .an { flex: 1; min-width: 0; font-weight: 600; font-size: .98rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apanel .ac { flex: none; font-size: .84rem; color: var(--muted); }
+.apanel .arow .btn.sm { min-height: 34px; padding: 0 12px; font-size: .85rem; }
+.apanel .arow .adraw { background: transparent; border: 1px solid var(--line-strong, #c9c1b2); }
+a.arow.aloose { color: var(--fg); text-decoration: none; }
+.apanel .anew { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 10px; border: 0; background: none; font-weight: 600; color: var(--fg); }
+.apanel .asort { align-self: center; min-height: 44px; padding: 0 12px; background: none; border: 0; font-weight: 600; color: var(--red); }
+.apage.amap.aoff .apanel { height: auto; }
+.apage.amap.aoff .apbody { -webkit-mask-image: none; mask-image: none; }
+
+/* editing on the page: the list, card, plants, faint areas, tabs and Draw step aside */
+body.aedit-on .tabbar, body.aedit-on .apanel, body.aedit-on .adrawbtn, body.aedit-on .gcard { display: none !important; }
+body.aedit-on .apage.amap { bottom: 0 !important; }
+.gmap.editing .gpin, .gmap.editing .garea, .gmap.editing .gmap-loc, .gmap.editing .gyou { display: none; }
+.gmap.editing .gmap-canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.aedit { position: absolute; left: 8px; right: 8px; bottom: calc(8px + var(--sab, 0px)); z-index: 8; max-width: 624px; margin: 0 auto; border-radius: 22px; background: rgba(255, 253, 249, .93); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 6px 24px rgba(31, 29, 26, .2); }
+:root[data-theme="dark"] .aedit { background: rgba(30, 28, 24, .92); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .aedit { background: rgba(30, 28, 24, .92); } }
+.ae-panel { padding: 14px; display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; }
+.ae-panel p { margin: 0; }
+.ae-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px; }
+.ae-title { font-family: var(--font-head, inherit); font-size: 1.2rem; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ae-rmshape { flex: none; font-size: .85rem; color: var(--muted); min-height: 32px; }
+.ae-msg { font-size: .95rem; font-weight: 500; line-height: 1.35; padding: 0 4px; min-height: 0; }
+.ae-msg.good { color: #2F5A2C; }
+:root[data-theme="dark"] .ae-msg.good { color: #9CC49A; }
+.ae-hint { font-size: .82rem; color: var(--muted); padding: 0 4px; }
+.ae-btns { margin-top: 4px; }
+.ae-btns .btn { min-height: 46px; border-radius: 999px; }
+.ae-btns .btn.primary { flex: 2; }
+.ae-tools { position: absolute; right: 14px; top: 12px; z-index: 8; display: flex; gap: 8px; }
+.ae-chip { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--surface); color: var(--fg); font: inherit; font-size: .9rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 10px rgba(31, 29, 26, .16); cursor: pointer; }
+.ae-chip:disabled { opacity: .5; }
+.ae-h { border-color: #1F1D1A; }
+.ae-h.first { box-shadow: 0 0 0 7px rgba(180, 88, 58, .28); border-color: #B4583A; }
+.ae-mid { border-color: #1F1D1A; width: 16px; height: 16px; }
+.ae-nameform { display: flex; flex-direction: column; gap: 8px; }
+.ae-namelbl { display: flex; flex-direction: column; gap: 6px; padding: 0 4px; font-size: .88rem; color: var(--muted); }
+.ae-name { min-height: 48px; border: 2px solid var(--fg); border-radius: 14px; padding: 0 14px; font: inherit; font-size: 1.05rem; font-weight: 600; color: var(--fg); background: var(--surface); }
+.ae-free { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px; }
+.ae-freebtn { min-height: 34px; padding: 0 12px; border: 1px dashed var(--line-strong, #b8b0a0); border-radius: 999px; background: none; font: inherit; font-size: .85rem; font-weight: 600; color: var(--fg); cursor: pointer; }
+.ae-err:empty { display: none; }
+.apage .ae-loupe { z-index: 9; }
+.ae-h, .ae-mid { position: relative; }
+.ae-h::after, .ae-mid::after { content: ''; position: absolute; inset: -10px; border-radius: 50%; }

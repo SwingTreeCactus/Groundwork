@@ -2,8 +2,8 @@
    area with a small drawing of its shape (or a dashed tile and Draw), how many people are in it, and Merge on a
    name that looks like another ("Oakpark" and "Oak Park"). Tapping an area opens its options: Rename, Edit or
    Draw shape, Merge into another area, Remove. Reached from Edit areas on the Interested map and its Areas view,
-   an area's card on the map, the menu, the area picker on a contact and Customize. Drawing happens in the
-   full-screen editor (js/areaedit.js); the geometry is in js/areas.js. */
+   an area's card on the map, the menu, the area picker on a contact and Customize. v2.71: shapes are drawn and
+   changed right on this page's map (js/areaedit.js); the geometry is in js/areas.js. */
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
@@ -139,10 +139,15 @@
     addArea(v);
     if (after) after();
   }
-  // draw (or change) an area's shape in the full-screen editor; with no name, a new area named at the end
+  // draw (or change) an area's shape; with no name, a new area named at the end. v2.71: on the Areas page's own
+  // map (Q–T on the canvas): from anywhere else this opens the page and starts there once its map is ready
+  let page = null, pendingDraw = null;
   function draw(name, after) {
     if (!RV.areaEdit) return;
-    RV.areaEdit.open({ area: name || '', onClose: () => { if (after) after(); } });
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) { RV.ui.toast('Drawing ' + word() + 's needs a connection.'); return; }
+    if (page && page.ready()) { page.edit(name || '', after); return; }
+    pendingDraw = { name: name || '', after };
+    if (location.hash === '#/areas') { if (page) return; if (RV.app) RV.app.render(); } else location.hash = '#/areas';
   }
 
   // the options for one area: its shape, Rename, Edit or Draw shape, Merge, Remove
@@ -197,72 +202,86 @@
 
   // ---------- the page ----------
   // v2.70 (design-doc 97): the page is the map. Every area's real shape on the streets, with your plants; tap one
-  // for its card right here (See people, Edit shape, Rename, Merge, Remove). The list sits in a glass panel at the
-  // foot that pulls up; Draw (a new area) is in the title bar. With no connection, the drawing comes back.
+  // for its card right here (See people, Edit shape, Rename, Merge, Remove). Draw (a new area) is in the title bar.
+  // v2.71 (design-doc 99): the list sits in a glass panel of one height at the foot and scrolls inside it, one line
+  // an area (no ⋯: the row opens the area); shapes are edited and drawn on this map. Offline, the drawing comes back.
   function screen() {
     const { h, icon, ST, S, A, lbl } = ctx();
     const box = h('div', { class: 'apage amap' });
     const panel = h('section', { class: 'apanel', 'aria-label': 'Your ' + word() + 's' });
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    let mapView = null, open = false;
+    let mapView = null, editor = null, mapReady = false;
     // fills the screen between the title bar and the tabs
     const fit = () => { const tb = document.querySelector('.tabbar'); box.style.bottom = (tb && !tb.hidden ? tb.offsetHeight : 0) + 'px'; };
     document.body.classList.add('amap-on');
     const pickRow = (n) => {
-      if (A.shapeOf(S.settings, n) && mapView) { setOpen(false); mapView.pickArea(n); }
+      if (A.shapeOf(S.settings, n) && mapView && mapReady) mapView.pickArea(n);
       else options(n, paint);
     };
-    function setOpen(v) { open = v; panel.classList.toggle('open', v); }
     function paint() {
       const names = ST.neighborhoods();
       const rows = names.map((n) => {
         const shaped = !!A.shapeOf(S.settings, n);
         const look = A.lookAlike(names, n);
         const away = !!look && keeper(n, look) === look;
-        const sub = people(countIn(n)) + (away ? ' · same as ' + look + '?' : shaped ? '' : ' · no shape yet');
-        const act = away ? h('button', { class: 'btn sm amerge-btn', type: 'button', onclick: () => merge(n, paint) }, 'Merge')
-          : !shaped ? h('button', { class: 'btn sm', type: 'button', onclick: () => draw(n, paint) }, 'Draw') : null;
+        const act = away ? h('button', { class: 'btn sm amerge-btn', type: 'button', 'aria-label': 'Merge ' + n + ' into ' + look, onclick: () => merge(n, paint) }, 'Merge')
+          : !shaped ? h('button', { class: 'btn sm adraw', type: 'button', 'aria-label': 'Draw ' + n, onclick: () => draw(n, paint) }, 'Draw') : null;
         const col = shaped ? A.colorOf(S.settings, n) : '';
         return h('div', { class: 'arow' },
           h('button', { class: 'amain', type: 'button', onclick: () => pickRow(n) },
             h('span', { class: 'aswatch' + (shaped ? '' : ' none'), style: shaped ? { borderColor: col, background: col + '33' } : null }),
-            h('span', { class: 't' }, h('b', null, n), h('span', null, sub))),
-          act,
-          h('button', { class: 'amore', type: 'button', 'aria-label': 'More for ' + n + ': rename, merge, remove', onclick: () => pickRow(n) }, icon('more', 20)));
+            h('b', { class: 'an' }, n), h('span', { class: 'ac' }, people(countIn(n)))),
+          act);
       });
+      // contacts with no area (the old Areas view showed them as a group)
+      const loose = live().filter((r) => !r.neighborhood).length;
       const m = A.list(S.settings).length ? A.moves(S.settings, live(), RV.geo.pointOf) : { move: [] };
-      const head = h('button', { class: 'aphead', type: 'button', 'aria-expanded': String(open), onclick: () => setOpen(!open) },
-        h('i', { class: 'apgrab' }),
-        h('span', { class: 'aptitle' }, h('b', null, names.length ? names.length + ' ' + word() + (names.length === 1 ? '' : 's') : 'No ' + word() + 's yet'),
-          h('span', null, open ? 'Pull down for the map' : names.length > 3 ? 'Pull up for all' : '')));
+      const head = h('div', { class: 'aphead' },
+        h('b', { class: 'aptitle' }, names.length ? names.length + ' ' + word() + (names.length === 1 ? '' : 's') : 'No ' + word() + 's yet'),
+        h('button', { class: 'link-quiet anew', type: 'button', onclick: () => newArea(paint) }, icon('plus', 16), 'New ' + word()));
       panel.replaceChildren(head, h('div', { class: 'apbody' }, ...[
         names.length ? h('div', { class: 'alist' }, rows) : h('p', { class: 'muted aempty' }, 'Draw one on the map, or add one by name.'),
-        m.move.length ? h('button', { class: 'btn asort', type: 'button', onclick: () => sort(null, paint) }, 'Sort ' + m.move.length + ' ' + (m.move.length === 1 ? 'contact' : 'contacts') + ' into ' + word() + 's') : null,
-        h('button', { class: 'btn anew', type: 'button', onclick: () => newArea(paint) }, icon('plus', 18), 'New ' + word()),
+        loose ? h('a', { class: 'arow aloose', href: '#/rvs/area/-' }, h('span', { class: 'amain' }, h('span', { class: 'aswatch none' }), h('b', { class: 'an' }, 'No ' + word()), h('span', { class: 'ac' }, people(loose)))) : null,
+        m.move.length ? h('button', { class: 'link-quiet asort', type: 'button', onclick: () => sort(null, paint) }, 'Sort ' + m.move.length + ' ' + (m.move.length === 1 ? 'contact' : 'contacts') + ' into ' + word() + 's') : null,
       ].filter(Boolean)));
       if (mapView) mapView.refresh();
     }
-    // pull the panel up or down
-    let y0 = null;
-    panel.addEventListener('pointerdown', (e) => { if (e.target.closest('.aphead')) y0 = e.clientY; });
-    panel.addEventListener('pointerup', (e) => { if (y0 == null) return; const d = e.clientY - y0; y0 = null; if (d < -30) setOpen(true); else if (d > 30) setOpen(false); });
+    // an area's shape, edited or drawn on this map; the list, the card and the plants step aside meanwhile
+    function edit(name, after) {
+      if (!mapView || !mapReady || editor) return;
+      const had = !!(name && A.shapeOf(S.settings, name));
+      mapView.editing(true);
+      editor = RV.areaEdit.open({ map: mapView.map(), host: box, area: name, onSorted: () => paint(),
+        onClose: (res) => {
+          editor = null;
+          if (mapView) mapView.editing(false);
+          requestAnimationFrame(() => { fit(); const mp = mapView && mapView.map(); if (mp) mp.resize(); });
+          paint();
+          if (after) after();
+          // back to the area's card: after Done, or Cancel on a shape that was already there
+          const back = res && res.area && A.shapeOf(S.settings, res.area) && (res.saved || had) ? res.area : '';
+          if (back && mapView) setTimeout(() => { if (mapView && !editor) mapView.pickArea(back); }, 60);
+        } });
+      if (!editor) mapView.editing(false);
+    }
     if (offline || !RV.gmap) {
       const pic = overview(360, 220);
       box.classList.add('aoff');
       box.append(h('div', { class: 'aovbox' + (pic ? '' : ' empty') }, pic || h('span', { class: 'aovempty' }, icon('shape', 26), h('span', null, 'Draw your ' + word() + 's on the map. Contacts inside a shape join it.'))),
         h('p', { class: 'muted small aofftext' }, 'The map needs a connection. Here’s a drawing of your ' + word() + 's.'), panel);
-      setOpen(true);
     } else {
-      mapView = RV.gmap.view(RV.store.items(), { areas: true, onCard: (up) => { panel.hidden = up; }, onChange: () => paint() });
+      mapView = RV.gmap.view(RV.store.items(), { areas: true, onCard: (up) => { panel.hidden = up; }, onChange: () => paint(),
+        onReady: () => { mapReady = true; if (pendingDraw) { const p = pendingDraw; pendingDraw = null; edit(p.name, p.after); } } });
       box.append(mapView.el, panel);
     }
     paint();
     const onResize = () => fit();
     root.addEventListener('resize', onResize);
     requestAnimationFrame(fit);
+    page = { ready: () => !!(mapView && mapReady), edit };
     const drawBtn = h('button', { class: 'btn sm adrawbtn', type: 'button', onclick: () => draw('', paint) }, icon('shape', 16), 'Draw');
     return { title: lbl('neighborhood') + 's', back: '#/rvs', el: box, update: paint, actions: [drawBtn],
-      destroy: () => { document.body.classList.remove('amap-on'); root.removeEventListener('resize', onResize); if (mapView) { mapView.destroy(); mapView = null; } } };
+      destroy: () => { page = null; if (editor) editor.close(); document.body.classList.remove('amap-on'); root.removeEventListener('resize', onResize); if (mapView) { mapView.destroy(); mapView = null; } } };
   }
 
   RV.areasPage = { keeper, screen, options, rename, merge, remove, draw, sort, thumb, overview, applyMerge, newArea, countIn, tidy, clash, mergeChoices, shapeNote, removeApply, word };

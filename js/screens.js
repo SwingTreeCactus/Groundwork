@@ -693,17 +693,6 @@
   }
 
   const NO_AREA = '-';
-  function areaGroups(live) {
-    const map = new Map();
-    for (const it of live) {
-      const k = it.rv.neighborhood || NO_AREA;
-      if (!map.has(k)) map.set(k, []);
-      map.get(k).push(it);
-    }
-    return Array.from(map.entries())
-      .map(([key, items]) => ({ key, name: key === NO_AREA ? 'No ' + lbl('neighborhood').toLowerCase() : key, items }))
-      .sort((a, b) => (a.key === NO_AREA) - (b.key === NO_AREA) || U.cmp(a.name, b.name));
-  }
   // One area's people: likely home today first, everyone else underneath, each longest since a visit first.
   function areaSections(key, all, now) {
     const inArea = (i) => (i.rv.neighborhood || NO_AREA) === key;
@@ -819,23 +808,27 @@
       });
     }
 
-    // No search and no filters (v2.38): Map by default, or Areas (folders); the old Tiles view is gone.
+    // No search and no filters (v2.38): Map by default, or List; v2.71: Areas opens the Areas page (the map of every
+    // area with its list), so the old grouped folders view is gone (a saved 'folders' choice opens on the map)
     const VIEW_KEY = 'rvapp.rvsView';
     const mapOk = () => !!(RV.gmap && gardenOn());
-    let view = (() => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'folders' || v === 'list' ? v : 'map'; } catch (e) { return 'map'; } })();
+    let view = (() => { try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'map'; } catch (e) { return 'map'; } })();
     let mapView = null; // the map is kept while it is showing, so edits refresh its pins instead of reloading it
     const dropMap = () => { if (mapView) { mapView.destroy(); mapView = null; } };
-    const openFolders = new Set();
     function paintAreas(all) {
       const live = all.filter((i) => i.att.state !== 'closed');
-      const groups = areaGroups(live);
       // v2.51: with nobody yet, open on List (Add and the import rows); nothing goes to the map service
       const showMap = view === 'map' && mapOk() && live.length > 0;
-      const cur = !live.length ? 'list' : showMap ? 'map' : view === 'list' ? 'list' : 'folders';
-      const opts = (mapOk() ? [['map', 'Map']] : []).concat([['folders', lbl('neighborhood') + 's'], ['list', 'List']]);
+      const cur = showMap ? 'map' : 'list';
+      const opts = (mapOk() ? [['map', 'Map']] : []).concat(RV.areasPage ? [['areas', lbl('neighborhood') + 's']] : [], [['list', 'List']]);
+      const choose = (v) => {
+        if (v === 'areas') { location.hash = '#/areas'; return; }
+        if (v === cur) return;
+        view = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignore */ } refresh();
+      };
       // v2.67: with nobody yet there's nothing to switch between, so no Map / Areas / List
       if (!live.length) metaEl.replaceChildren(); else metaEl.replaceChildren(h('div', { class: 'seg2 vswitch' }, opts.map(([v, label]) =>
-        h('button', { type: 'button', class: v === cur ? 'on' : '', 'aria-pressed': String(v === cur), onclick: () => { if (v === cur) return; view = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignore */ } refresh(); } }, label))));
+        h('button', { type: 'button', class: v === cur ? 'on' : '', 'aria-pressed': String(v === cur), onclick: () => choose(v) }, label))));
       // Map: everyone's plant where they live
       if (showMap) {
         if (!mapView) { mapView = RV.gmap.view(all); listBox.replaceChildren(mapView.el); } else mapView.refresh();
@@ -849,26 +842,7 @@
           starterCard({ keys: ['areas', 'contact'], bare: true })));
         return;
       }
-      if (cur === 'list') { listBox.replaceChildren(azList(live)); return; }
-      const now = new Date();
-      // with the garden on, an area shows its thirsty plants instead of "N due"
-      const thirsty = (g) => gardenOn() ? g.items.map((i) => ({ i, st: gstate(i) })).filter((x) => x.st.form && x.st.care && x.st.care <= G.CARE.DRY) : [];
-      // v2.66: one way into managing areas from the Areas view
-      const manage = RV.areasPage ? h('div', { class: 'aviewtop' }, h('a', { class: 'gmap-areas inline', href: '#/areas' }, icon('shape', 18), 'Edit ' + lbl('neighborhood').toLowerCase() + 's')) : null;
-      listBox.replaceChildren(...[manage].filter(Boolean), ...groups.map((g) => {
-        const open = openFolders.has(g.key);
-        const due = gardenOn() ? 0 : g.items.filter((i) => i.att.state === 'overdue').length;
-        const dry = thirsty(g);
-        // v2.50.3: the newest real visit or Not Home (adding someone isn't a visit)
-        const newest = g.items.reduce((m, i) => i.entries.reduce((mm, e) => (!e.deletedAt && (e.type === 'visit' || e.type === 'nh') && Date.parse(e.at) > mm ? Date.parse(e.at) : mm), m), 0);
-        return h('section', { class: 'acard' + (open ? ' open' : '') },
-          h('button', { class: 'ahead', type: 'button', 'aria-expanded': String(open), onclick: () => { if (open) openFolders.delete(g.key); else openFolders.add(g.key); refresh(); } },
-            h('span', { class: 't' }, h('span', { class: 'nm' }, g.name),
-              h('span', { class: 'sub' }, due ? h('b', null, due + ' due') : null, due ? ' · ' : null, g.items.length + (g.items.length === 1 ? ' person' : ' people') + (newest ? ' · last visit ' + U.relTime(newest) : ''))),
-            dry.length ? h('span', { class: 'athirst', 'aria-label': dry.length + ' thirsty' }, dry.slice(0, 3).map((x, k) => plantOf(x.st, 'sm', { still: true, seed: k }))) : null,
-            icon(open ? 'up' : 'down', 20)),
-          open ? h('div', { class: 'abody' }, areaSections(g.key, all, now)) : null);
-      }));
+      listBox.replaceChildren(azList(live));
     }
 
     // v2.41: everyone A to Z, with letter headings and a jump strip down the right
