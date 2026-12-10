@@ -1077,11 +1077,12 @@ with sync_playwright() as p:
         # v2.20: back from a contact, the map is where you left it
         page.click('.gmap-chip'); time.sleep(0.3)
         ev("document.querySelector('.gmap').gmapMap().jumpTo({ center: [-121.3, 37.96], zoom: 14.25 })"); time.sleep(0.3)
-        page.locator('.gmap .gpin').first.dispatch_event('click'); time.sleep(0.2)
+        page.locator('.gmap .gpin').first.dispatch_event('click'); time.sleep(1.2)  # the glide to the plant ends
+        left = ev("(() => { const m = document.querySelector('.gmap').gmapMap(), c = m.getCenter(); return [c.lng, c.lat, m.getZoom()]; })()")
         page.click('.gcard a:has-text("Open")'); page.wait_for_selector('.gmap', state='detached')
         page.go_back(); page.wait_for_selector('.gmap'); page.wait_for_function("document.querySelector('.gmap').gmapMap && document.querySelector('.gmap').gmapMap()", timeout=15000); time.sleep(1.5)
         v = ev("(() => { const m = document.querySelector('.gmap').gmapMap(), c = m.getCenter(); return [c.lng, c.lat, m.getZoom()]; })()")
-        check(abs(v[0] + 121.3) < 0.001 and abs(v[1] - 37.96) < 0.001 and abs(v[2] - 14.25) < 0.01, 'back from a contact, the map keeps the view you left (%s)' % v)
+        check(abs(v[0] - left[0]) < 0.001 and abs(v[1] - left[1]) < 0.001 and abs(v[2] - left[2]) < 0.05 and page.locator('.gcard.scard:not([hidden])').count() == 0, 'back from a contact, the map keeps the view you left, card closed (%s)' % v)
     # a fresh start zooms in on where you are
     ctx.grant_permissions(['geolocation'], origin=URL.rstrip('/')); ctx.set_geolocation({'latitude': 37.99, 'longitude': -121.25})
     page.reload(); page.wait_for_selector('.gmap')

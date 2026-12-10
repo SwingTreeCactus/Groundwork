@@ -19,6 +19,7 @@
       if (closed) return;
       closed = true;
       overlay.remove();
+      if (release) release();
       document.removeEventListener('keydown', onKey);
       if (--openCount <= 0) { openCount = 0; document.body.style.overflow = ''; }
       if (prevFocus && prevFocus.focus && document.contains(prevFocus)) { try { prevFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
@@ -37,6 +38,8 @@
     document.body.appendChild(overlay);
     document.body.style.overflow = 'hidden';
     openCount++;
+    // v2.71.3: the phone's Back closes the sheet instead of leaving the page
+    const release = RV.back && !opts.noBack ? RV.back.add(() => close(), () => overlay.isConnected) : null;
     document.addEventListener('keydown', onKey);
     if (!opts.noFocus) {
       // v2.49: no keyboard until a field is tapped (Mark: it shrinks the screen). Only a non-typing control marked

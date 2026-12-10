@@ -228,6 +228,10 @@ with sync_playwright() as p:
     check(ch < 0.3, 'v2.65.1: the card takes under a third of the screen (%.0f%%)' % (ch * 100))
     pg.locator('.gcard .gx').evaluate('b => b.click()'); pg.wait_for_timeout(700)
     check(pg.locator('.gcard').is_hidden() and not pg.evaluate("document.querySelector('.gscene').classList.contains('gzoomed')"), 'v2.65: closing the card zooms the garden back out')
+    # v2.71.3: the phone's Back closes a plant's card and stays in the garden
+    h0 = pg.evaluate('location.hash'); pg.locator('.gscene .gp').nth(2).click(); pg.wait_for_timeout(400)
+    pg.evaluate('history.back()'); pg.wait_for_timeout(800)
+    check(pg.locator('.gcard').is_hidden() and pg.evaluate('location.hash') == h0 and pg.evaluate('RV.back._open()') == 0, 'Back closes a plant’s card and stays in the garden')
     # v2.65.1: back to where you were before the tap; and a tap on the top bar closes it too
     pg.evaluate("() => { const p = document.querySelectorAll('.gscene .gp')[4]; p.scrollIntoView({ block: 'end' }); window.__sy0 = scrollY; p.click(); }"); pg.wait_for_timeout(900)
     moved = pg.evaluate("scrollY") != pg.evaluate("window.__sy0")

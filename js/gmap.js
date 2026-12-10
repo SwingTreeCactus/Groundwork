@@ -170,6 +170,8 @@
       const top = root.innerHeight - bottom - card.offsetHeight;
       return Math.max(0, Math.min(br.height - 120, br.bottom - top));
     }
+    // v2.71.3: the phone's Back closes a plant's or an area's card instead of leaving the page
+    if (RV.back) RV.back.watch(card, () => unpick());
     function unpick() { if (sel) sel.classList.remove('sel'); sel = null; selArea = ''; paintAreaFocus(); card.hidden = true; if (opts.onCard) opts.onCard(false); if (map) map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 }); }
     // ---------- v2.66: areas on the map, like plants: always there (faint, under the pins), tap one for its card ----------
     let selArea = '', areaLabels = [];

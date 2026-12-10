@@ -61,12 +61,15 @@
         map.dragPan.enable();
       }
       map = null;
+      if (release) release();
       tools.remove(); loupe.remove(); box.remove();
       document.body.classList.remove('aedit-on');
       if (at.onClose) at.onClose({ area: saved || (draft && draft.area) || '', saved: !!saved });
       if (after) after();
     }
     on(root, 'hashchange', close);
+    // v2.71.3: the phone's Back leaves the editor without saving, and stays on the Areas page
+    const release = RV.back ? RV.back.add(() => close(), () => alive) : null;
     on(root, 'keydown', (e) => { if (e.key === 'Escape' && !e.target.closest('input')) cancel(); });
 
     // ---------- map ----------

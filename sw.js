@@ -1,7 +1,7 @@
 /* Service worker: caches the app so it opens with no signal.
    IMPORTANT: change CACHE (for example rvapp-v2) every time you publish a new version of any file,
    so phones pick up the update as one consistent set. */
-const CACHE = 'rvapp-v142-sandbox3';
+const CACHE = 'rvapp-v142-sandbox4';
 const ASSETS = [
   './',
   './index.html',
@@ -32,7 +32,7 @@ const ASSETS = [
   './js/handoff.js',
   './js/dom.js',
   './js/swipe.js',
-  './js/ui-core.js',
+  './js/back.js', './js/ui-core.js',
   './js/nextvisit.js',
   './js/forms.js',
   './js/todaylist.js',

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
-  RV.VERSION = '2.71.2';
+  RV.VERSION = '2.71.3';
   const { h, icon } = RV.dom;
   const U = RV.util, L = RV.logic, ST = RV.store, UI = RV.ui;
   const S = ST.S;
@@ -103,8 +103,11 @@
     ];
     // v2.50.3: Escape or any change of page (the phone's Back included) closes the menu too
     const onKey = (e) => { if (e.key === 'Escape') close(); };
-    const close = () => { scrim.remove(); document.body.classList.remove('no-scroll'); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); };
+    // v2.71.3: the phone's Back closes the menu instead of leaving the page
+    let release = null;
+    const close = () => { scrim.remove(); document.body.classList.remove('no-scroll'); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); if (release) { const r = release; release = null; r(); } };
     document.addEventListener('keydown', onKey); window.addEventListener('hashchange', close);
+    if (RV.back) release = RV.back.add(() => close(), () => scrim.isConnected);
     const scrim = h('div', { class: 'drawer', onclick: (e) => { if (e.target === scrim) close(); } },
       h('nav', { class: 'drawer-panel', 'aria-label': 'Settings menu' },
         h('div', { class: 'drawer-head' }, h('h2', null, 'Menu'), h('button', { class: 'iconbtn', type: 'button', 'aria-label': 'Close', onclick: close }, icon('x'))),

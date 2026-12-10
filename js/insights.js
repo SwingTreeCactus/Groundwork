@@ -261,6 +261,7 @@
     // back out to where it was before the plant was tapped
     const unpick = (how) => { if (selEl) selEl.classList.remove('sel'); selEl = null; card.hidden = true; card.className = 'gcard'; unzoom(how !== 'scroll'); };
     const closeBtn = () => h('button', { class: 'gx', type: 'button', 'aria-label': 'Close', onclick: unpick }, icon('x', 18));
+    if (RV.back) RV.back.watch(card, () => unpick()); // v2.71.3: the phone's Back closes the card
     const pick = (el, x) => {
       if (selEl) selEl.classList.remove('sel');
       if (selEl === el) { selEl = null; card.hidden = true; return; }
