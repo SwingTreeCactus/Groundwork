@@ -54,7 +54,11 @@ with sync_playwright() as p:
     # v2.71.1 (board O): the map edge to edge, a full-width switch, search behind a magnifier
     gb = pg.locator('.rvsview .gmap').bounding_box(); tbb = pg.locator('.tabbar').bounding_box()
     check(gb['x'] == 0 and abs(gb['width'] - 390) < 1 and abs(gb['y'] + gb['height'] - tbb['y']) < 3, 'the map runs edge to edge, down to the tabs (%s)' % gb)
-    check(pg.locator('.vswitch').bounding_box()['width'] > 340, 'the Map / Areas / List switch spans the width')
+    check(pg.locator('.topbar .tbar .vswitch').count() == 1 and pg.locator('.vswitch').bounding_box()['width'] > 240, 'v2.71.2: the switch sits in the title row')
+    check(pg.locator('.topbar h1').bounding_box()['width'] <= 1 and pg.locator('.topbar h1').inner_text() == 'Interested', 'the title is for screen readers only (the tab bar names it)')
+    sb = pg.locator('.topbar .vswitch').bounding_box(); mb = pg.locator('.topbar .srchbtn').bounding_box()
+    check(abs((sb['y'] + sb['height'] / 2) - (mb['y'] + mb['height'] / 2)) < 4, 'switch, magnifier and menu share one row')
+    check(pg.locator('.gmap .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib').count() == 1 and pg.locator('.gmap .maplibregl-compact-show').count() == 0, 'the map credit is a small closed ⓘ at the bottom left')
     check(pg.locator('.topbar .srchbtn').count() == 1 and pg.locator('.sbar2').is_hidden() and pg.locator('.fbtn').is_hidden(), 'search and filters hide behind a magnifier in the title bar')
     pg.click('.srchbtn'); time.sleep(0.2)
     check(pg.locator('.sbar2').is_visible() and ev("document.activeElement && document.activeElement.type") == 'search' and pg.locator('.srchbtn').get_attribute('aria-expanded') == 'true', 'the magnifier opens search, ready to type, with the filters')
@@ -69,7 +73,7 @@ with sync_playwright() as p:
     check(card.locator('.actile').all_inner_texts() == ['Edit shape', 'Rename', 'Merge', 'Remove'] and card.locator('.ambtn').count() == 0, 'v2.69: its actions on the card, no ⋯ (%s)' % card.locator('.actile').all_inner_texts())
     zz = ev(gm + ".getZoom()"); check(zz > 13, 'the map zooms to the area (%s)' % zz)
     pg.screenshot(path=f'{OUT}/a0-card.png')
-    pg.click('.gcard.acard2 .scgrab'); time.sleep(0.4)
+    pg.locator('.gcard.acard2 .scgrab').evaluate('b => b.click()'); time.sleep(0.4)
     check(pg.locator('.gcard.acard2').count() == 0 or pg.locator('.gcard').is_hidden(), 'the card closes')
 
     # ---- the Areas page ----
@@ -247,6 +251,8 @@ with sync_playwright() as p:
     pg.screenshot(path=f'{OUT}/a4b-edit-shape.png')
     pg.click('.ae-btns button:has-text("Cancel")'); time.sleep(0.8)
     check(pg.locator('.aedit').count() == 0 and pg.locator('.gcard.acard2:not([hidden]) .scn b').inner_text() == 'Lakeview', 'Cancel goes back to Lakeview’s card')
+    gb2 = pg.locator('.gcard.acard2 .scgrab').bounding_box()
+    check(gb2 is None or (gb2['width'] <= 1 and gb2['height'] <= 1), 'v2.71.2: no grab handle shows on the card')
     check(ev("document.querySelector('.apage .gmap').gmapMap().getLayoutProperty('g-areas-fill', 'visibility')") != 'none', 'and the areas show again')
     # drag a corner and tap Done: saved, back on the card
     pts0 = ev("RV.areas.shapeOf(RV.store.S.settings, 'Lakeview').pts")

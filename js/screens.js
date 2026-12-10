@@ -744,6 +744,7 @@
     const filterBtn = h('button', { class: 'fbtn', type: 'button', 'aria-label': 'Filter and sort', onclick: () => filterSheet() }, icon('sliders', 22));
     const chipsBox = h('div', { class: 'achips' });
     const metaEl = h('div', { class: 'lmeta' });
+    const switchEl = h('div', { class: 'tbar' }); // v2.71.2 (board U): the switch sits in the title row
     const listBox = h('div');
     // v2.71.1 (board O): search and filters open from a magnifier in the title bar, so the map runs edge to edge
     const sbar = h('div', { class: 'sbar2' }, h('div', { class: 'searchbox' }, icon('search', 18), search), filterBtn);
@@ -851,7 +852,8 @@
         view = v; try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* ignore */ } refresh();
       };
       // v2.67: with nobody yet there's nothing to switch between, so no Map / Areas / List
-      if (!live.length) metaEl.replaceChildren(); else metaEl.replaceChildren(h('div', { class: 'seg2 vswitch' }, opts.map(([v, label]) =>
+      metaEl.replaceChildren();
+      if (!live.length) switchEl.replaceChildren(); else switchEl.replaceChildren(h('div', { class: 'seg2 vswitch' }, opts.map(([v, label]) =>
         h('button', { type: 'button', class: v === cur ? 'on' : '', 'aria-pressed': String(v === cur), onclick: () => choose(v) }, label))));
       // Map: everyone's plant where they live
       if (showMap) {
@@ -925,6 +927,7 @@
       if (!searching && !n) { paintAreas(all); return; }
       mapMode(false);
       dropMap();
+      switchEl.replaceChildren();
       const filter = searching ? { stages: new Set(S.settings.stages.filter((x) => !x.closed).map((x) => x.id)), q: st.q } : Object.assign(listFilterFor(st), { q: '' });
       const rows = L.filterItems(all, filter, S.settings).sort(L.SORTS[st.sort] || L.SORTS.oldest);
       const total = all.filter((i) => i.att.state !== 'closed').length;
@@ -968,7 +971,7 @@
     var filtersEl = h('div', { class: 'sticky-filters' }, sbar, chipsBox);
     const el = h('div', { class: 'rvsview' }, filtersEl, metaEl, listBox);
     refresh();
-    return { title: 'Interested', el, fab: true, update: refresh, actions: [searchBtn],
+    return { title: 'Interested', el, fab: true, update: refresh, bar: switchEl, actions: [searchBtn],
       destroy: () => { dropMap(); document.body.classList.remove('rvmap-on'); root.removeEventListener('resize', fitMap); } };
   }
 

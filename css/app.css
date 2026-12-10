@@ -2928,3 +2928,25 @@ body.rvmap-on .rvsview .gmap { margin: 0 calc(50% - 50vw); border-radius: 0; min
 .srchbtn[aria-expanded="true"] { background: var(--surface2); border-radius: 50%; }
 .srchbtn.dot::after { content: ''; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px var(--bg); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ae-msg.good { color: #9CC49A; } }
+
+/* v2.71.2 (board U): the Interested tab's switch in the title row, the title for screen readers only; calmer map */
+.topbar .tbar { flex: 1; min-width: 0; }
+.topbar .tbar:empty { display: none; }
+.topbar .tbar .vswitch { margin: 0; max-width: none; }
+.topbar .tbar .vswitch button { min-height: 40px; font-size: .92rem; }
+.topbar:has(.tbar:not(:empty)) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; flex: none; }
+.topbar:has(.tbar:not(:empty)) { gap: 4px; padding-right: 8px; }
+/* the glass card's grab handle did nothing you could see: kept for screen readers and keyboards only */
+.gcard.scard .scgrab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
+/* the map credit: a small ⓘ, opening on a tap */
+.gmap .maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib.maplibregl-compact { margin: 0 0 10px 10px; opacity: .8; }
+/* Edit areas in dark mode: the dark surface with a clay icon, not a bright cream block */
+:root[data-theme="dark"] .gmap-top .gmap-areas { background: var(--surface); color: var(--fg); }
+:root[data-theme="dark"] .gmap-top .gmap-areas svg { color: #E39271; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gmap-top .gmap-areas { background: var(--surface); color: var(--fg); }
+  :root:not([data-theme="light"]) .gmap-top .gmap-areas svg { color: #E39271; }
+}
+.lmeta:empty { display: none; }
+body.rvmap-on .view { padding-top: 0; }
+.gcard.scard { padding-top: 16px; }

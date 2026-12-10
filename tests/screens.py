@@ -226,7 +226,7 @@ with sync_playwright() as p:
     check(zc['zoom'] and abs(zc['y'] - zc['mid']) < 30, 'v2.65: the garden glides in to 1.3 on the plant, mid-way above the card (%.0f vs %.0f)' % (zc['y'], zc['mid']))
     ch = pg.evaluate("document.querySelector('.gcard').offsetHeight / innerHeight")
     check(ch < 0.3, 'v2.65.1: the card takes under a third of the screen (%.0f%%)' % (ch * 100))
-    pg.locator('.gcard .gx').click(); pg.wait_for_timeout(700)
+    pg.locator('.gcard .gx').evaluate('b => b.click()'); pg.wait_for_timeout(700)
     check(pg.locator('.gcard').is_hidden() and not pg.evaluate("document.querySelector('.gscene').classList.contains('gzoomed')"), 'v2.65: closing the card zooms the garden back out')
     # v2.65.1: back to where you were before the tap; and a tap on the top bar closes it too
     pg.evaluate("() => { const p = document.querySelectorAll('.gscene .gp')[4]; p.scrollIntoView({ block: 'end' }); window.__sy0 = scrollY; p.click(); }"); pg.wait_for_timeout(900)
@@ -261,7 +261,7 @@ with sync_playwright() as p:
     pg.locator('.gscene .gsign').first.evaluate("e => e.parentElement.click()"); pg.wait_for_timeout(150)
     check(pg.locator('.gcard').is_hidden(), 'a tap elsewhere in the garden closes the card')
     pg.locator('.gscene .gp').first.click(force=True); pg.wait_for_timeout(150)
-    pg.locator('.gcard .gx').click(); pg.wait_for_timeout(150)
+    pg.locator('.gcard .gx').evaluate('b => b.click()'); pg.wait_for_timeout(150)
     check(pg.locator('.gcard').is_hidden(), 'the close button closes the card')
     pg.evaluate("() => RV.store.saveSettings(s => { const t = new Date().toISOString(); s.visitors = { hum: { first: t, seen: '', days: 4 }, rabbit: { first: t, days: 2 }, fox: { first: t, days: 1 }, bluebird: { first: t, days: 3 }, owl: { first: t, days: 1 } }; })"); pg.wait_for_timeout(200)
     pg.click('.o-guide', force=True); pg.click('.sheet .ctile.vs'); pg.wait_for_selector('.vgrid'); pg.wait_for_timeout(300)

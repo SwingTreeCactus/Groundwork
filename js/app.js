@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const RV = (root.RV = root.RV || {});
-  RV.VERSION = '2.71.1';
+  RV.VERSION = '2.71.2';
   const { h, icon } = RV.dom;
   const U = RV.util, L = RV.logic, ST = RV.store, UI = RV.ui;
   const S = ST.S;
@@ -180,6 +180,9 @@
       root.addEventListener('scroll', check, { passive: true });
       requestAnimationFrame(check);
     }
+    // v2.71.2 (board U): a screen can put a control in the title row (the Interested tab's switch); while it shows,
+    // the title is for screen readers only (the tab bar already names the screen)
+    if (screen.bar) topbar.appendChild(screen.bar);
     (screen.actions || []).forEach((a) => topbar.appendChild(a));
     if (!screen.back) topbar.appendChild(h('button', { class: 'iconbtn menubtn', type: 'button', 'aria-label': 'Menu', onclick: openMenu }, icon('menu', 24)));
     view.replaceChildren(screen.el);

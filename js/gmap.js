@@ -346,7 +346,12 @@
         const allB = opts.areas && !fb && A ? A.list(S.settings).reduce((u, x) => { const bb = A.bounds(x.pts); return bb ? (u ? [[Math.min(u[0][0], bb[0][0]), Math.min(u[0][1], bb[0][1])], [Math.max(u[1][0], bb[1][0]), Math.max(u[1][1], bb[1][1])]] : bb) : u; }, null) : null;
         const at = (allB ? { center: [(allB[0][0] + allB[1][0]) / 2, (allB[0][1] + allB[1][1]) / 2], zoom: 14 } : null) || (fb ? { center: [(fb[0][0] + fb[1][0]) / 2, (fb[0][1] + fb[1][1]) / 2], zoom: 15 } : null) || lastView || (hereOk ? { center: lastHere.ll, zoom: 15 } : null) || (first ? { center: [first.lng, first.lat], zoom: 13 } : { center: [-121.29, 37.96], zoom: 11 });
         let settled = !!(allB || fb || lastView || hereOk); // false: still looking for you, so pins may set the view
-        map = new lib.Map({ container: mapEl, style, center: at.center, zoom: at.zoom, attributionControl: { compact: true }, pitchWithRotate: false, dragRotate: false });
+        map = new lib.Map({ container: mapEl, style, center: at.center, zoom: at.zoom, attributionControl: false, pitchWithRotate: false, dragRotate: false });
+        // v2.71.2: the map credit as a small ⓘ at the bottom left (it opened as a wide strip under the + button)
+        // (MapLibre opens it once the credit text arrives, which can be after load: fold it at load and when idle)
+        map.addControl(new lib.AttributionControl({ compact: true }), 'bottom-left');
+        const fold = () => { const a = mapEl.querySelector('.maplibregl-ctrl-attrib'); if (a) a.classList.remove('maplibregl-compact-show'); };
+        map.once('load', fold); map.once('idle', fold);
         map.touchZoomRotate.disableRotation();
         map.on('click', (e) => {
           if (editingOn) return; // v2.71: the shape editor has the map
